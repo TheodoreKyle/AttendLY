@@ -1,236 +1,249 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".ProfilePage"
-    android:orientation="vertical"
     android:background="@drawable/bg"
-    android:padding="24dp"
-    android:layout_gravity="center" >
+    android:fillViewport="true"
+    tools:context=".ProfilePage">
 
-    <Button
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Back"
-        android:fontFamily="@font/jersey10"
-        android:textSize="32sp"
-        android:backgroundTint="#4A6B7C"
-        android:layout_marginVertical="8dp" >
-    </Button>
-
-    <FrameLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:clipToPadding="false" >
+        android:orientation="vertical"
+        android:padding="24dp" >
 
-    <androidx.cardview.widget.CardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="1dp"
-        android:layout_marginTop="110dp" >
+        <Button
+            android:id="@+id/btnBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="8dp"
+            android:backgroundTint="#4A6B7C"
+            android:fontFamily="@font/jersey10"
+            android:text="Back"
+            android:textColor="#FFFFFF"
+            android:textSize="32sp" />
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#1E1E1E"
-            android:orientation="vertical"
-            android:padding="32dp" >
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="95dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#1E1E1E"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <ImageView
+                        android:id="@+id/imageView"
+                        android:layout_width="90dp"
+                        android:layout_height="90dp"
+                        android:layout_gravity="center"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:srcCompat="@drawable/attendly" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_marginVertical="12dp"
+                        android:fontFamily="@font/jersey10"
+                        android:text="Profile"
+                        android:textColor="#FFFFFF"
+                        android:textSize="48sp" />
+
+                    <!-- Full Name -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Full Name: "
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp" />
+
+                        <EditText
+                            android:id="@+id/etProfileFullName"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#4A6B7C"
+                            android:fontFamily="@font/jersey10"
+                            android:hint="Current Name"
+                            android:inputType="textPersonName|textCapWords"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#4A6B7C"
+                            android:textSize="24sp" />
+                    </LinearLayout>
+
+                    <!-- Username -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Username: "
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp" />
+
+                        <EditText
+                            android:id="@+id/etProfileUsername"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#4A6B7C"
+                            android:digits="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                            android:fontFamily="@font/jersey10"
+                            android:hint="Current Username"
+                            android:inputType="textNoSuggestions"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#4A6B7C"
+                            android:textSize="24sp" />
+                    </LinearLayout>
+
+                    <!-- Age -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Age: "
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp" />
+
+                        <EditText
+                            android:id="@+id/etProfileAge"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#4A6B7C"
+                            android:fontFamily="@font/jersey10"
+                            android:hint="Enter age"
+                            android:inputType="number"
+                            android:maxLength="3"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#4A6B7C"
+                            android:textSize="24sp" />
+                    </LinearLayout>
+
+                    <!-- Gender -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginVertical="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Gender: "
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp" />
+
+                        <Spinner
+                            android:id="@+id/spProfileGender"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#4A6B7C"
+                            android:entries="@array/gender_options"
+                            android:popupBackground="#1E1E1E" />
+                    </LinearLayout>
+
+                    <!-- Account Privilege (Read-only) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Account: "
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp" />
+
+                        <TextView
+                            android:id="@+id/tvProfileAccount"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/jersey10"
+                            android:text="Regular"
+                            android:textColor="#4A6B7C"
+                            android:textSize="24sp" />
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnSaveChanges"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="20dp"
+                        android:layout_marginBottom="8dp"
+                        android:backgroundTint="#4A6B7C"
+                        android:fontFamily="@font/jersey10"
+                        android:text="Save Changes"
+                        android:textColor="#FFFFFF"
+                        android:textSize="32sp" />
+
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
 
             <ImageView
-                android:id="@+id/imageView"
-                android:layout_width="60dp"
-                android:layout_height="60dp"
-                android:layout_gravity="center"
-                android:layout_marginTop="32dp"
-                android:clickable="true"
-                android:focusable="true"
-                app:srcCompat="@drawable/attendly" />
+                android:id="@+id/ivNavMascot"
+                android:layout_width="140dp"
+                android:layout_height="140dp"
+                android:layout_gravity="top|end"
+                android:elevation="4dp"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/attendlymasc3" />
+        </FrameLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginVertical="16dp"
-                android:fontFamily="@font/jersey10"
-                android:text="Profile"
-                android:textColor="#FFFFFF"
-                android:textSize="48sp" >
+        <Button
+            android:id="@+id/btnLogout"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginVertical="20dp"
+            android:backgroundTint="#4A6B7C"
+            android:fontFamily="@font/jersey10"
+            android:text="Logout"
+            android:textColor="#FFFFFF"
+            android:textSize="40sp" />
 
-            </TextView>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jersey10"
-                    android:text="Full Name: "
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp">
-
-                </TextView>
-
-                <EditText
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/jersey10"
-                    android:hint="Current Name"
-                    android:textColorHint="#4A6B7C"
-                    android:textSize="24sp">
-                </EditText>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jersey10"
-                    android:text="Userame: "
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp">
-                </TextView>
-
-                <EditText
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/jersey10"
-                    android:hint="Current Name"
-                    android:textColorHint="#4A6B7C"
-                    android:textSize="24sp">
-                </EditText>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jersey10"
-                    android:text="Age: "
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp" >
-                </TextView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/jersey10"
-                    android:text="20"
-                    android:textColor="#4A6B7C"
-                    android:textSize="24sp" >
-                </TextView>
-
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginVertical="8dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jersey10"
-                    android:text="Gender: "
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp">
-                </TextView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/jersey10"
-                    android:text="Male/Female"
-                    android:textColor="#4A6B7C"
-                    android:textSize="24sp">
-                </TextView>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jersey10"
-
-                    android:text="Account: "
-                    android:textColor="#FFFFFF"
-                    android:textSize="28sp"></TextView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/jersey10"
-
-                    android:text="Regular/Admin"
-                    android:textColor="#4A6B7C"
-                    android:textSize="24sp"></TextView>
-            </LinearLayout>
-
-            <Button
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-
-                android:layout_marginVertical="20dp"
-                android:backgroundTint="#4A6B7C"
-                android:fontFamily="@font/jersey10"
-                android:text="Save Changes"
-                android:textSize="32sp"
-                android:textColor="#FFFFFF">
-
-            </Button>
-
-        </LinearLayout>
-    </androidx.cardview.widget.CardView>
-
-        <ImageView
-            android:id="@+id/ivNavMascot"
-            android:layout_width="150dp"
-            android:layout_height="150dp"
-            android:layout_gravity="top|end"
-            android:scaleType="fitCenter"
-            app:srcCompat="@drawable/attendlymasc3"
-            />
-    </FrameLayout>
-
-    <Button
-        android:id="@+id/btnLogout"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Logout"
-        android:fontFamily="@font/jersey10"
-        android:textSize="40sp"
-        android:backgroundTint="#4A6B7C"
-        android:layout_marginVertical="20dp"
-        android:layout_gravity="center"
-        android:textColor="#FFFFFF">
-    </Button>
-
-</LinearLayout>
+    </LinearLayout>
+</ScrollView>

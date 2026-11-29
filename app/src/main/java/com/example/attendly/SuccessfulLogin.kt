@@ -11,7 +11,6 @@ import com.google.firebase.auth.FirebaseAuth
 class SuccessfulLogin : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContentView(R.layout.activity_successfullogin)
 
         val btnLogout = findViewById<Button>(R.id.btnLogout)

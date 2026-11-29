@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:fontFamily="@font/jersey10"
-            android:text="Hi, Username!"
+            android:text="Hi!"
             android:textColor="#FFFFFF"
             android:textSize="30sp" />
 
@@ -38,7 +38,6 @@
 
     </LinearLayout>
 
-    <!-- Scrollable Body (prevents cutoff on smaller screens) -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -84,6 +83,7 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
+                        <!-- Event Banner -->
                         <androidx.cardview.widget.CardView
                             android:layout_width="match_parent"
                             android:layout_height="176dp"
@@ -100,129 +100,131 @@
 
                         </androidx.cardview.widget.CardView>
 
+                        <!-- Event Title -->
                         <TextView
                             android:id="@+id/tvEventTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:fontFamily="@font/jersey10"
-                            android:text="Theo's Event"
+                            android:text="CODM BR Tournament"
                             android:textColor="#FFFFFF"
-                            android:textSize="35sp" />
+                            android:textSize="34sp" />
 
-                        <!-- Category & Date/Time Row -->
+                        <!-- Event Category Row -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="4dp"
                             android:orientation="horizontal">
 
-                            <LinearLayout
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jersey10"
+                                android:text="Event Category: "
+                                android:textColor="#E35E60"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/tvCategory"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
-                                android:layout_marginEnd="8dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:background="@drawable/pill_green"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="6dp">
-
-                                <ImageView
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:padding="3dp"
-                                    app:srcCompat="@drawable/bgcategory" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:fontFamily="@font/jersey10"
-                                    android:text="Category: "
-                                    android:textColor="#A8E6CF"
-                                    android:textSize="17sp" />
-
-                                <TextView
-                                    android:id="@+id/tvCategory"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:ellipsize="end"
-                                    android:fontFamily="@font/jersey10"
-                                    android:maxLines="1"
-                                    android:text="Gaming"
-                                    android:textColor="#FFFFFF"
-                                    android:textSize="17sp" />
-
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="36dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/pill_red"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="6dp">
-
-                                <ImageView
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:padding="3dp"
-                                    app:srcCompat="@drawable/clock" />
-
-                                <TextView
-                                    android:id="@+id/tvDateTime"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:layout_weight="1"
-                                    android:ellipsize="end"
-                                    android:fontFamily="@font/jersey10"
-                                    android:maxLines="1"
-                                    android:text="November 6, 2026, 2pm-4pm"
-                                    android:textColor="#FFFFFF"
-                                    android:textSize="15sp" />
-
-                            </LinearLayout>
-
+                                android:fontFamily="@font/jersey10"
+                                android:text="Gaming"
+                                android:textColor="#B8CEDB"
+                                android:textSize="20sp" />
                         </LinearLayout>
 
-                        <!-- Location Pill -->
+                        <!-- Location Row -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/pill_blue"
-                            android:gravity="center_vertical"
-                            android:minHeight="36dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="6dp"
-                            android:paddingVertical="6dp">
+                            android:layout_marginTop="2dp"
+                            android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:padding="3dp"
-                                app:srcCompat="@drawable/location" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jersey10"
+                                android:text="Location: "
+                                android:textColor="#77C68E"
+                                android:textSize="20sp" />
 
                             <TextView
                                 android:id="@+id/tvLocation"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:fontFamily="@font/jersey10"
-                                android:text="1815 Frassati Building"
-                                android:textColor="#FFFFFF"
-                                android:textSize="17sp" />
-
+                                android:text="TBA"
+                                android:textColor="#B8CEDB"
+                                android:textSize="20sp" />
                         </LinearLayout>
 
-                        <!-- Description Box -->
+                        <!-- Date & Time Row -->
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="145dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jersey10"
+                                android:text="Date &amp; Time: "
+                                android:textColor="#B089C7"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/tvDateTime"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="@font/jersey10"
+                                android:text="Dec. 18, 2026 | 5PM - 9PM"
+                                android:textColor="#B8CEDB"
+                                android:textSize="20sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jersey10"
+                                android:text="Capacity: "
+                                android:textColor="#C7C589"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/tvCapacity"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bgcapacity"
+                                android:fontFamily="@font/jersey10"
+                                android:gravity="start|center_vertical"
+                                android:includeFontPadding="false"
+                                android:paddingStart="18dp"
+                                android:paddingEnd="16dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="8dp"
+                                android:text="0/100"
+                                android:textColor="#FFFFFF"
+                                android:textSize="18sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="155dp"
                             android:layout_marginTop="12dp"
                             android:background="@drawable/description_box"
                             android:orientation="vertical"
@@ -234,7 +236,7 @@
                                 android:fontFamily="@font/jersey10"
                                 android:text="Description:"
                                 android:textColor="#B0C4DE"
-                                android:textSize="18sp" />
+                                android:textSize="20sp" />
 
                             <androidx.core.widget.NestedScrollView
                                 android:layout_width="match_parent"
@@ -248,53 +250,29 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/jersey10"
                                     android:lineSpacingExtra="2dp"
-                                    android:text="Description djawpodjawodjawopdnaowdoawndoawdjadjawjdawjdoawdaw"
+                                    android:text="Event details coming soon."
                                     android:textColor="#FFFFFF"
-                                    android:textSize="16sp" />
+                                    android:textSize="18sp" />
 
                             </androidx.core.widget.NestedScrollView>
 
                         </LinearLayout>
 
-                        <!-- Capacity & Join Footer -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                        <!-- Join Button (Bottom-Right) -->
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/btnJoin"
+                            android:layout_width="136dp"
+                            android:layout_height="44dp"
+                            android:layout_gravity="end"
                             android:layout_marginTop="14dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/tvCapacity"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bgcapacity"
-                                android:fontFamily="@font/jersey10"
-                                android:paddingHorizontal="18dp"
-                                android:paddingVertical="8dp"
-                                android:text="Capacity: 8/20"
-                                android:textColor="#FFFFFF"
-                                android:textSize="20sp" />
-
-                            <View
-                                android:layout_width="0dp"
-                                android:layout_height="0dp"
-                                android:layout_weight="1" />
-
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/btnJoin"
-                                android:layout_width="136dp"
-                                android:layout_height="44dp"
-                                android:background="@drawable/description_box"
-                                android:fontFamily="@font/jersey10"
-                                android:gravity="center"
-                                android:padding="0dp"
-                                android:text="Join"
-                                android:textAllCaps="false"
-                                android:textColor="#B8CEDB"
-                                android:textSize="26sp" />
-
-                        </LinearLayout>
+                            android:background="@drawable/description_box"
+                            android:fontFamily="@font/jersey10"
+                            android:gravity="center"
+                            android:padding="0dp"
+                            android:text="Join"
+                            android:textAllCaps="false"
+                            android:textColor="#B8CEDB"
+                            android:textSize="26sp" />
 
                     </LinearLayout>
 
@@ -308,7 +286,7 @@
                     android:layout_marginEnd="6dp"
                     android:elevation="10dp"
                     android:scaleType="fitCenter"
-                    app:srcCompat="@drawable/attendlymasc2" />
+                    app:srcCompat="@drawable/attendly_heart" />
 
             </FrameLayout>
 

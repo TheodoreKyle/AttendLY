@@ -138,32 +138,31 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="bottom|start"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
 
         <ImageView
             android:id="@+id/ivBottomMascot"
-            android:layout_width="167dp"
-            android:layout_height="167dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginBottom="5dp"
-            android:rotation="15"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:rotation="-15"
             android:scaleType="fitCenter"
             app:srcCompat="@drawable/attendly_heart" />
 
         <TextView
             android:id="@+id/tvWelcome"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_marginBottom="48dp"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
             android:fontFamily="@font/jersey10"
-            android:lineSpacingExtra="4dp"
-            android:text="Hi, Welcome to\nAttendLY"
-            android:textColor="#819BA6"
-            android:textSize="40sp" />
+            android:includeFontPadding="false"
+            android:text="Hi, Welcome to\nAttendLY!"
+            android:textColor="#B0BEC5"
+            android:textSize="28sp" />
 
     </LinearLayout>
 
