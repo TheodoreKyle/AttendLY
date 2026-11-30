@@ -31,6 +31,11 @@ class MainPage : AppCompatActivity() {
             startActivity(Intent(this, ProfilePage::class.java))
         }
 
+        val btnCreateEvent = findViewById<androidx.appcompat.widget.AppCompatButton>(R.id.btnCreateEvent)
+        btnCreateEvent.setOnClickListener {
+            startActivity(Intent(this, EventCreation::class.java))
+        }
+
         eventAdapter = EventAdapter(emptyList()) { selectedEvent ->
             val intent = Intent(this, EventsPage::class.java)
             intent.putExtra("EVENT_ID", selectedEvent.id)
@@ -61,7 +66,8 @@ class MainPage : AppCompatActivity() {
     }
 
     private fun seedBuiltInEvents() {
-        val docRef = db.collection("events").document("codm_br_tournament")
+        // 1. CODM BR Tournament
+        val codmDocRef = db.collection("events").document("codm_br_tournament")
         val codmDescription = """
             This is a Solo Battle Royale tournament in which the map rotation will be: Isolated - Blackout - Verdansk - Isolated
 
@@ -70,7 +76,7 @@ class MainPage : AppCompatActivity() {
             There are no minimum rank requirements to join. Everyone is welcome to play. The Room Lobby Code will be sent to the email address registered in this app.
         """.trimIndent()
 
-        docRef.get().addOnSuccessListener { document ->
+        codmDocRef.get().addOnSuccessListener { document ->
             if (!document.exists()) {
                 val codmEvent = hashMapOf(
                     "name" to "CODM BR Tournament",
@@ -83,14 +89,33 @@ class MainPage : AppCompatActivity() {
                     "creatorId" to "system",
                     "imageName" to "codm_br"
                 )
-                docRef.set(codmEvent)
+                codmDocRef.set(codmEvent)
             } else {
                 val currentDesc = document.getString("description")
                 val oldPlaceholder = "Prepare for the biggest CODM Battle Royale Tournament! Drop in, survive, and claim the victory."
 
                 if (currentDesc.isNullOrEmpty() || currentDesc == oldPlaceholder) {
-                    docRef.update("description", codmDescription)
+                    codmDocRef.update("description", codmDescription)
                 }
+            }
+        }
+
+        // 2. REV Quezon City Half-Marathon
+        val marathonDocRef = db.collection("events").document("rev_qc_half_marathon")
+        marathonDocRef.get().addOnSuccessListener { document ->
+            if (!document.exists()) {
+                val marathonEvent = hashMapOf(
+                    "name" to "REV Quezon City Half-Marathon",
+                    "category" to "Marathon",
+                    "dateTime" to "Jan. 7, 2027 | 3AM - 8AM",
+                    "location" to "Diliman, Quezon City",
+                    "description" to "A competitive road-running event featuring a 21.0975-kilometer half-marathon course.",
+                    "capacity" to 200,
+                    "joinedUsers" to emptyList<String>(),
+                    "creatorId" to "system",
+                    "imageName" to "marathon"
+                )
+                marathonDocRef.set(marathonEvent)
             }
         }
     }

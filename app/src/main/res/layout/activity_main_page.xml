@@ -104,16 +104,31 @@
                     android:orientation="vertical"
                     android:padding="14dp">
 
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnCreateEvent"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/edittext_box"
+                        android:fontFamily="@font/jersey10"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:padding="0dp"
+                        android:text="+"
+                        android:textAllCaps="false"
+                        android:textColor="#B8CEDB"
+                        android:textSize="48sp" />
+
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/rvEvents"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
                         android:scrollbars="vertical" />
 
                 </LinearLayout>
 
             </androidx.cardview.widget.CardView>
-
 
             <androidx.cardview.widget.CardView
                 android:id="@+id/loCreated"
