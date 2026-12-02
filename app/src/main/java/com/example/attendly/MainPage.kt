@@ -1,21 +1,43 @@
 package com.example.attendly
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatButton
+import androidx.cardview.widget.CardView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class MainPage : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
     private lateinit var tvGreetings: TextView
+
+    private lateinit var loEvents: CardView
+    private lateinit var loCreated: CardView
+    private lateinit var loJoined: CardView
+    private lateinit var ivCreatedMascot: ImageView
+    private lateinit var tvNoJoinedEvents: TextView
+
+    private lateinit var btnTabEvents: AppCompatButton
+    private lateinit var btnTabCreated: AppCompatButton
+    private lateinit var btnTabJoined: AppCompatButton
+
     private lateinit var rvEvents: RecyclerView
+    private lateinit var rvJoinedEvents: RecyclerView
     private lateinit var eventAdapter: EventAdapter
+    private lateinit var joinedEventAdapter: EventAdapter
+
+    private var eventsListener: ListenerRegistration? = null
+    private var allEvents: List<Event> = emptyList()
+    private var currentTab: String = "EVENTS"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,27 +45,49 @@ class MainPage : AppCompatActivity() {
 
         auth = FirebaseAuth.getInstance()
         db = FirebaseFirestore.getInstance()
+
         tvGreetings = findViewById(R.id.tvGreetings)
+        loEvents = findViewById(R.id.loEvents)
+        loCreated = findViewById(R.id.loCreated)
+        loJoined = findViewById(R.id.loJoined)
+        ivCreatedMascot = findViewById(R.id.ivCreatedMascot)
+        tvNoJoinedEvents = findViewById(R.id.tvNoJoinedEvents)
+
+        btnTabEvents = findViewById(R.id.btnTabEvents)
+        btnTabCreated = findViewById(R.id.btnTabCreated)
+        btnTabJoined = findViewById(R.id.btnTabJoined)
+
         rvEvents = findViewById(R.id.rvEvents)
+        rvJoinedEvents = findViewById(R.id.rvJoinedEvents)
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
         ivProfileIcon.setOnClickListener {
             startActivity(Intent(this, ProfilePage::class.java))
         }
 
-        val btnCreateEvent = findViewById<androidx.appcompat.widget.AppCompatButton>(R.id.btnCreateEvent)
+        val btnCreateEvent = findViewById<AppCompatButton>(R.id.btnCreateEvent)
         btnCreateEvent.setOnClickListener {
             startActivity(Intent(this, EventCreation::class.java))
         }
 
-        eventAdapter = EventAdapter(emptyList()) { selectedEvent ->
+        val openEventDetails: (Event) -> Unit = { selectedEvent ->
             val intent = Intent(this, EventsPage::class.java)
             intent.putExtra("EVENT_ID", selectedEvent.id)
             startActivity(intent)
         }
+
+        eventAdapter = EventAdapter(emptyList(), openEventDetails)
         rvEvents.layoutManager = LinearLayoutManager(this)
         rvEvents.adapter = eventAdapter
 
+        joinedEventAdapter = EventAdapter(emptyList(), openEventDetails)
+        rvJoinedEvents.layoutManager = LinearLayoutManager(this)
+        rvJoinedEvents.adapter = joinedEventAdapter
+
+        btnTabEvents.setOnClickListener { selectTab("EVENTS") }
+        btnTabJoined.setOnClickListener { selectTab("JOINED") }
+
+        selectTab("EVENTS")
         seedBuiltInEvents()
         listenForEvents()
     }
@@ -51,6 +95,55 @@ class MainPage : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadUsername()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        eventsListener?.remove()
+    }
+
+    private fun selectTab(tab: String) {
+        currentTab = tab
+
+        loEvents.visibility = if (tab == "EVENTS") View.VISIBLE else View.GONE
+        loCreated.visibility = if (tab == "CREATED") View.VISIBLE else View.GONE
+        loJoined.visibility = if (tab == "JOINED") View.VISIBLE else View.GONE
+
+        styleTabButton(btnTabEvents, tab == "EVENTS")
+        styleTabButton(btnTabCreated, tab == "CREATED")
+        styleTabButton(btnTabJoined, tab == "JOINED")
+
+        updateJoinedEmptyState()
+    }
+
+    private fun styleTabButton(button: AppCompatButton, isSelected: Boolean) {
+        if (isSelected) {
+            button.setBackgroundResource(R.drawable.nav_tab_selected)
+            button.setTextColor(Color.WHITE)
+        } else {
+            button.setBackgroundResource(R.drawable.edittext_box)
+            button.setTextColor(Color.parseColor("#6B838E"))
+        }
+    }
+
+    private fun updateJoinedEmptyState() {
+        val currentUid = auth.currentUser?.uid
+        val joinedEvents = if (currentUid != null) {
+            allEvents.filter { it.joinedUsers.contains(currentUid) }
+        } else {
+            emptyList()
+        }
+
+        joinedEventAdapter.updateList(joinedEvents)
+
+        if (currentTab == "JOINED") {
+            val isEmpty = joinedEvents.isEmpty()
+            tvNoJoinedEvents.visibility = if (isEmpty) View.VISIBLE else View.GONE
+            ivCreatedMascot.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        } else {
+            tvNoJoinedEvents.visibility = View.GONE
+            ivCreatedMascot.visibility = View.GONE
+        }
     }
 
     private fun loadUsername() {
@@ -121,7 +214,7 @@ class MainPage : AppCompatActivity() {
     }
 
     private fun listenForEvents() {
-        db.collection("events").addSnapshotListener { snapshots, error ->
+        eventsListener = db.collection("events").addSnapshotListener { snapshots, error ->
             if (error != null || snapshots == null) return@addSnapshotListener
 
             val events = snapshots.documents.map { doc ->
@@ -142,7 +235,10 @@ class MainPage : AppCompatActivity() {
                     imageName = doc.getString("imageName") ?: ""
                 )
             }
-            eventAdapter.updateList(events)
+
+            allEvents = events
+            eventAdapter.updateList(allEvents)
+            updateJoinedEmptyState()
         }
     }
 }
