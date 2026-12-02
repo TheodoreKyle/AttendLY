@@ -297,7 +297,7 @@
                                 android:layout_marginBottom="12dp"
                                 android:background="@drawable/edittext_box"
                                 android:fontFamily="@font/jersey10"
-                                android:hint="Must be a valid number"
+                                android:hint="Minimum of 5"
                                 android:inputType="number"
                                 android:padding="10dp"
                                 android:textColor="#FFFFFF"

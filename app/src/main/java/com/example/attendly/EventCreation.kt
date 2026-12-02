@@ -673,8 +673,8 @@ class EventCreation : AppCompatActivity() {
 
     private fun validateCategory(): Boolean {
         val text = etCategory.text.toString().trim()
-        if (text.isEmpty()) {
-            etCategory.error = "Please enter a category"
+        if (text.length < 3) {
+            etCategory.error = "Category must be at least 3 characters long"
             return false
         }
         etCategory.error = null
@@ -683,8 +683,8 @@ class EventCreation : AppCompatActivity() {
 
     private fun validateLocation(): Boolean {
         val text = etLocation.text.toString().trim()
-        if (text.isEmpty()) {
-            etLocation.error = "Please enter a location"
+        if (text.length < 3) {
+            etLocation.error = "Location must be at least 3 characters long"
             return false
         }
         etLocation.error = null
@@ -694,8 +694,8 @@ class EventCreation : AppCompatActivity() {
     private fun validateCapacity(): Boolean {
         val text = etCapacity.text.toString().trim()
         val capacity = text.toIntOrNull()
-        if (capacity == null || capacity <= 0) {
-            etCapacity.error = "Capacity must be a positive whole number"
+        if (capacity == null || capacity < 5) {
+            etCapacity.error = "Capacity must be at least 5"
             return false
         }
         if (editEventId != null && capacity < existingJoinedCount) {

@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 class MainPage : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
@@ -276,9 +278,31 @@ class MainPage : AppCompatActivity() {
                 )
             }
 
-            allEvents = events
+            allEvents = events.sortedBy { parseEventStartTimestamp(it.dateTime) }
             eventAdapter.updateList(allEvents)
             updateFilteredListsAndEmptyStates()
         }
+    }
+
+    private fun parseEventStartTimestamp(dateTime: String): Long {
+        val parts = dateTime.split("|")
+        val datePart = parts.getOrNull(0)?.trim()?.replace(".", "") ?: return Long.MAX_VALUE
+        val startTimePart = parts.getOrNull(1)?.substringBefore("-")?.trim() ?: ""
+
+        val dateTimeText = if (startTimePart.isNotEmpty()) "$datePart $startTimePart" else datePart
+        val patterns = listOf("MMM d, yyyy h:mma", "MMM d, yyyy ha", "MMM d, yyyy")
+
+        for (pattern in patterns) {
+            try {
+                val formatter = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                }
+                val parsed = formatter.parse(dateTimeText)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+                // Try next pattern
+            }
+        }
+        return Long.MAX_VALUE
     }
 }
