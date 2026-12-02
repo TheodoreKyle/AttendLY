@@ -390,6 +390,83 @@
 
                         </androidx.cardview.widget.CardView>
 
+                        <LinearLayout
+                            android:id="@+id/llEditActions"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginEnd="8dp"
+                            android:gravity="end"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <androidx.cardview.widget.CardView
+                                android:id="@+id/cvSaveChangesButton"
+                                android:layout_width="172dp"
+                                android:layout_height="wrap_content"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="#1A513D"
+                                app:cardCornerRadius="12dp"
+                                app:cardElevation="6dp">
+
+                                <FrameLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content">
+
+                                    <TextView
+                                        android:id="@+id/tvSaveText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="@font/jersey10"
+                                        android:gravity="center"
+                                        android:paddingHorizontal="16dp"
+                                        android:paddingVertical="10dp"
+                                        android:text="Save Changes"
+                                        android:textColor="#FFFFFF"
+                                        android:textSize="26sp" />
+
+                                    <ProgressBar
+                                        android:id="@+id/pbSaveLoading"
+                                        style="?android:attr/progressBarStyleSmall"
+                                        android:layout_width="24dp"
+                                        android:layout_height="24dp"
+                                        android:layout_gravity="center"
+                                        android:indeterminate="true"
+                                        android:indeterminateTint="#FFFFFF"
+                                        android:visibility="gone" />
+
+                                </FrameLayout>
+
+                            </androidx.cardview.widget.CardView>
+
+                            <androidx.cardview.widget.CardView
+                                android:id="@+id/cvCancelEditButton"
+                                android:layout_width="172dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="#263B47"
+                                app:cardCornerRadius="12dp"
+                                app:cardElevation="4dp">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/jersey10"
+                                    android:gravity="center"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="8dp"
+                                    android:text="Cancel"
+                                    android:textColor="#B8CEDB"
+                                    android:textSize="24sp" />
+
+                            </androidx.cardview.widget.CardView>
+
+                        </LinearLayout>
+
                     </RelativeLayout>
 
                 </LinearLayout>

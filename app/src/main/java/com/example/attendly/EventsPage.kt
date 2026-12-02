@@ -1,13 +1,19 @@
 package com.example.attendly
 
-import android.graphics.BitmapFactory
-import android.util.Base64
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -29,15 +35,24 @@ class EventsPage : AppCompatActivity() {
     private lateinit var tvDateTime: TextView
     private lateinit var tvCapacity: TextView
     private lateinit var tvEventDescription: TextView
+
+    private lateinit var flJoinContainer: FrameLayout
     private lateinit var btnJoin: AppCompatButton
     private lateinit var pbJoinLoading: ProgressBar
+
+    private lateinit var llCreatorActions: LinearLayout
+    private lateinit var btnDeleteEvent: AppCompatButton
+    private lateinit var btnModifyEvent: AppCompatButton
 
     private var eventId: String? = null
     private var eventListener: ListenerRegistration? = null
     private var isUserJoined: Boolean = false
+    private var isCreator: Boolean = false
     private var currentCount: Int = 0
     private var maxCapacity: Int = 0
     private var isUpdatingJoin: Boolean = false
+    private var isDeletingEvent: Boolean = false
+    private var isOpeningModify: Boolean = false
     private var hasLoadedEvent: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,8 +70,14 @@ class EventsPage : AppCompatActivity() {
         tvDateTime = findViewById(R.id.tvDateTime)
         tvCapacity = findViewById(R.id.tvCapacity)
         tvEventDescription = findViewById(R.id.tvEventDescription)
+
+        flJoinContainer = findViewById(R.id.flJoinContainer)
         btnJoin = findViewById(R.id.btnJoin)
         pbJoinLoading = findViewById(R.id.pbJoinLoading)
+
+        llCreatorActions = findViewById(R.id.llCreatorActions)
+        btnDeleteEvent = findViewById(R.id.btnDeleteEvent)
+        btnModifyEvent = findViewById(R.id.btnModifyEvent)
 
         val btnBack = findViewById<ImageButton>(R.id.Back)
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
@@ -81,10 +102,28 @@ class EventsPage : AppCompatActivity() {
         btnJoin.setOnClickListener {
             toggleJoinEvent()
         }
+
+        btnDeleteEvent.setOnClickListener {
+            if (!isDeletingEvent && !isOpeningModify && isCreator) {
+                showDeleteConfirmationDialog()
+            }
+        }
+
+        btnModifyEvent.setOnClickListener {
+            if (!isDeletingEvent && !isOpeningModify && isCreator && !eventId.isNullOrEmpty()) {
+                isOpeningModify = true
+                btnModifyEvent.isEnabled = false
+                val intent = Intent(this, EventCreation::class.java)
+                intent.putExtra("EDIT_EVENT_ID", eventId)
+                startActivity(intent)
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        isOpeningModify = false
+        btnModifyEvent.isEnabled = true
         loadUsername()
     }
 
@@ -109,7 +148,16 @@ class EventsPage : AppCompatActivity() {
 
         eventListener = db.collection("events").document(id)
             .addSnapshotListener { doc, error ->
-                if (error != null || doc == null || !doc.exists()) return@addSnapshotListener
+                if (error != null) return@addSnapshotListener
+
+                // If the event was deleted, close this page
+                if (doc == null || !doc.exists()) {
+                    if (!isDeletingEvent && hasLoadedEvent) {
+                        Toast.makeText(this, "This event is no longer available", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    return@addSnapshotListener
+                }
 
                 val name = doc.getString("name") ?: ""
                 val category = doc.getString("category") ?: ""
@@ -118,6 +166,7 @@ class EventsPage : AppCompatActivity() {
                 val description = doc.getString("description").takeUnless { it.isNullOrEmpty() }
                     ?: "No description provided."
                 val imageName = doc.getString("imageName") ?: ""
+                val creatorId = doc.getString("creatorId") ?: ""
 
                 val joinedUsers = (doc.get("joinedUsers") as? List<*>)
                     ?.filterIsInstance<String>()
@@ -126,6 +175,7 @@ class EventsPage : AppCompatActivity() {
                 currentCount = joinedUsers.size
                 maxCapacity = doc.getLong("capacity")?.toInt() ?: 0
                 isUserJoined = currentUid != null && joinedUsers.contains(currentUid)
+                isCreator = currentUid != null && creatorId == currentUid
                 hasLoadedEvent = true
 
                 tvEventTitle.text = name
@@ -135,7 +185,6 @@ class EventsPage : AppCompatActivity() {
                 tvCapacity.text = "$currentCount/$maxCapacity"
                 tvEventDescription.text = description
 
-                // Load drawable by name (e.g. "codm_br" -> R.drawable.codm_br)
                 val imageBase64 = doc.getString("imageBase64") ?: ""
                 if (imageBase64.isNotEmpty()) {
                     try {
@@ -156,12 +205,74 @@ class EventsPage : AppCompatActivity() {
                     ivEventBanner.setImageResource(if (resId != 0) resId else R.drawable.fillerimg)
                 }
 
-                // Only refresh button appearance when no join/leave transaction is in progress
-                if (!isUpdatingJoin) {
-                    setJoinLoading(false)
-                    updateJoinButtonState()
+                if (isCreator) {
+                    flJoinContainer.visibility = View.GONE
+                    llCreatorActions.visibility = View.VISIBLE
+                } else {
+                    llCreatorActions.visibility = View.GONE
+                    flJoinContainer.visibility = View.VISIBLE
+                    if (!isUpdatingJoin) {
+                        setJoinLoading(false)
+                        updateJoinButtonState()
+                    }
                 }
             }
+    }
+
+    private fun showDeleteConfirmationDialog() {
+        val id = eventId ?: return
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_delete_event)
+        dialog.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+
+        val btnNo = dialog.findViewById<AppCompatButton>(R.id.btnDeleteNo)
+        val btnYes = dialog.findViewById<AppCompatButton>(R.id.btnDeleteYes)
+        val pbDeleteLoading = dialog.findViewById<ProgressBar>(R.id.pbDeleteLoading)
+
+        btnNo.setOnClickListener {
+            if (!isDeletingEvent) {
+                dialog.dismiss()
+            }
+        }
+
+        btnYes.setOnClickListener {
+            if (isDeletingEvent) return@setOnClickListener
+
+            isDeletingEvent = true
+            dialog.setCancelable(false)
+            btnNo.isEnabled = false
+            btnYes.isEnabled = false
+            btnYes.text = ""
+            pbDeleteLoading.visibility = View.VISIBLE
+            btnDeleteEvent.isEnabled = false
+            btnModifyEvent.isEnabled = false
+
+            db.collection("events").document(id)
+                .delete()
+                .addOnSuccessListener {
+                    dialog.dismiss()
+                    Toast.makeText(this, "Event deleted.", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+                .addOnFailureListener {
+                    isDeletingEvent = false
+                    dialog.setCancelable(true)
+                    btnNo.isEnabled = true
+                    btnYes.isEnabled = true
+                    btnYes.text = "Yes"
+                    pbDeleteLoading.visibility = View.GONE
+                    btnDeleteEvent.isEnabled = true
+                    btnModifyEvent.isEnabled = true
+                    Toast.makeText(this, "Failed to delete event. Please try again.", Toast.LENGTH_SHORT).show()
+                }
+        }
+
+        dialog.show()
     }
 
     private fun setJoinLoading(loading: Boolean) {
@@ -203,7 +314,7 @@ class EventsPage : AppCompatActivity() {
     }
 
     private fun toggleJoinEvent() {
-        if (isUpdatingJoin || !hasLoadedEvent) return
+        if (isUpdatingJoin || !hasLoadedEvent || isCreator) return
 
         val uid = auth.currentUser?.uid ?: return
         val id = eventId ?: return

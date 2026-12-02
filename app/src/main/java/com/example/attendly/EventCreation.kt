@@ -63,12 +63,24 @@ class EventCreation : AppCompatActivity() {
     private lateinit var etLocation: EditText
     private lateinit var etCapacity: EditText
     private lateinit var etDescription: EditText
+
     private lateinit var cvPublishButton: CardView
     private lateinit var tvPublishText: TextView
     private lateinit var pbPublishLoading: ProgressBar
 
+    private lateinit var llEditActions: LinearLayout
+    private lateinit var cvSaveChangesButton: CardView
+    private lateinit var tvSaveText: TextView
+    private lateinit var pbSaveLoading: ProgressBar
+    private lateinit var cvCancelEditButton: CardView
+
+    private var editEventId: String? = null
+    private var existingImageBase64: String = ""
+    private var existingJoinedCount: Int = 0
+    private var imageRemovedInEdit: Boolean = false
+
     private var selectedImageUri: Uri? = null
-    private var isPublishing: Boolean = false
+    private var isSubmitting: Boolean = false
     private val imageExecutor = Executors.newSingleThreadExecutor()
 
     private val allowedMimeTypes = setOf(
@@ -154,15 +166,24 @@ class EventCreation : AppCompatActivity() {
         etLocation = findViewById(R.id.etLocation)
         etCapacity = findViewById(R.id.etCapacity)
         etDescription = findViewById(R.id.etDescription)
+
         cvPublishButton = findViewById(R.id.cvPublishButton)
         tvPublishText = findViewById(R.id.tvPublishText)
         pbPublishLoading = findViewById(R.id.pbPublishLoading)
+
+        llEditActions = findViewById(R.id.llEditActions)
+        cvSaveChangesButton = findViewById(R.id.cvSaveChangesButton)
+        tvSaveText = findViewById(R.id.tvSaveText)
+        pbSaveLoading = findViewById(R.id.pbSaveLoading)
+        cvCancelEditButton = findViewById(R.id.cvCancelEditButton)
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
         val cvBackButton = findViewById<CardView>(R.id.cvBackButton)
 
         btnRemoveImage.setOnClickListener {
+            if (isSubmitting) return@setOnClickListener
             selectedImageUri = null
+            imageRemovedInEdit = true
             ivEventPreview.setImageDrawable(null)
             ivEventPreview.visibility = View.GONE
             btnRemoveImage.visibility = View.GONE
@@ -174,11 +195,11 @@ class EventCreation : AppCompatActivity() {
         }
 
         cvBackButton.setOnClickListener {
-            finish()
+            if (!isSubmitting) finish()
         }
 
         cvUploadImage.setOnClickListener {
-            if (!isPublishing) {
+            if (!isSubmitting) {
                 imagePickerLauncher.launch(
                     arrayOf("image/jpeg", "image/png", "image/webp", "image/heif", "image/heic")
                 )
@@ -186,13 +207,28 @@ class EventCreation : AppCompatActivity() {
         }
 
         etDateTime.setOnClickListener {
-            if (!isPublishing) {
+            if (!isSubmitting) {
                 showDateAndTimePickers()
             }
         }
 
         cvPublishButton.setOnClickListener {
             publishEvent()
+        }
+
+        cvSaveChangesButton.setOnClickListener {
+            saveEventChanges()
+        }
+
+        cvCancelEditButton.setOnClickListener {
+            if (!isSubmitting) finish()
+        }
+
+        editEventId = intent.getStringExtra("EDIT_EVENT_ID")
+        if (!editEventId.isNullOrEmpty()) {
+            cvPublishButton.visibility = View.GONE
+            llEditActions.visibility = View.VISIBLE
+            loadEventForEditing(editEventId!!)
         }
 
         setupKeyboardInsets()
@@ -210,17 +246,80 @@ class EventCreation : AppCompatActivity() {
         imageExecutor.shutdown()
     }
 
-    private fun setPublishLoading(loading: Boolean) {
-        isPublishing = loading
+    private fun setSubmittingState(loading: Boolean) {
+        isSubmitting = loading
+
         cvPublishButton.isEnabled = !loading
         cvPublishButton.isClickable = !loading
         cvPublishButton.alpha = if (loading) 0.8f else 1f
         tvPublishText.visibility = if (loading) View.INVISIBLE else View.VISIBLE
         pbPublishLoading.visibility = if (loading) View.VISIBLE else View.GONE
+
+        cvSaveChangesButton.isEnabled = !loading
+        cvSaveChangesButton.isClickable = !loading
+        cvSaveChangesButton.alpha = if (loading) 0.8f else 1f
+        tvSaveText.visibility = if (loading) View.INVISIBLE else View.VISIBLE
+        pbSaveLoading.visibility = if (loading) View.VISIBLE else View.GONE
+
+        cvCancelEditButton.isEnabled = !loading
+        cvCancelEditButton.isClickable = !loading
+        cvCancelEditButton.alpha = if (loading) 0.6f else 1f
+    }
+
+    private fun loadEventForEditing(eventId: String) {
+        setSubmittingState(true)
+
+        db.collection("events").document(eventId).get()
+            .addOnSuccessListener { doc ->
+                setSubmittingState(false)
+                if (doc == null || !doc.exists()) {
+                    Toast.makeText(this, "Event not found.", Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@addOnSuccessListener
+                }
+
+                etEventName.setText(doc.getString("name") ?: "")
+                etCategory.setText(doc.getString("category") ?: "")
+                etDateTime.setText(doc.getString("dateTime") ?: "")
+                etLocation.setText(doc.getString("location") ?: "")
+                etCapacity.setText((doc.getLong("capacity")?.toInt() ?: 1).toString())
+                etDescription.setText(doc.getString("description") ?: "")
+
+                val joinedUsers = (doc.get("joinedUsers") as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?: emptyList()
+                existingJoinedCount = joinedUsers.size
+
+                existingImageBase64 = doc.getString("imageBase64") ?: ""
+                if (existingImageBase64.isNotEmpty()) {
+                    imageExecutor.execute {
+                        val bitmap = try {
+                            val bytes = Base64.decode(existingImageBase64, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (bitmap != null) {
+                                ivEventPreview.setImageBitmap(bitmap)
+                                ivEventPreview.visibility = View.VISIBLE
+                                btnRemoveImage.visibility = View.VISIBLE
+                                llUploadPlaceholder.visibility = View.GONE
+                            }
+                        }
+                    }
+                }
+            }
+            .addOnFailureListener {
+                setSubmittingState(false)
+                Toast.makeText(this, "Failed to load event details.", Toast.LENGTH_SHORT).show()
+                finish()
+            }
     }
 
     private fun publishEvent() {
-        if (isPublishing) return
+        if (isSubmitting) return
 
         val currentUid = auth.currentUser?.uid
         if (currentUid == null) {
@@ -241,7 +340,7 @@ class EventCreation : AppCompatActivity() {
         val description = etDescription.text.toString().trim()
         val imageUriToEncode = selectedImageUri
 
-        setPublishLoading(true)
+        setSubmittingState(true)
 
         imageExecutor.execute {
             val imageBase64 = if (imageUriToEncode != null) {
@@ -260,7 +359,7 @@ class EventCreation : AppCompatActivity() {
                     "location" to location,
                     "description" to description,
                     "capacity" to capacity,
-                    "joinedUsers" to emptyList<String>(),
+                    "joinedUsers" to listOf(currentUid),
                     "creatorId" to currentUid,
                     "imageName" to "",
                     "imageBase64" to imageBase64
@@ -278,8 +377,61 @@ class EventCreation : AppCompatActivity() {
                         finish()
                     }
                     .addOnFailureListener {
-                        setPublishLoading(false)
+                        setSubmittingState(false)
                         Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        }
+    }
+
+    private fun saveEventChanges() {
+        if (isSubmitting) return
+        val id = editEventId ?: return
+
+        if (!validateAllFields()) {
+            focusFirstInvalidField()
+            return
+        }
+
+        val name = etEventName.text.toString().trim()
+        val category = etCategory.text.toString().trim()
+        val dateTime = etDateTime.text.toString().trim()
+        val location = etLocation.text.toString().trim()
+        val capacity = etCapacity.text.toString().trim().toInt()
+        val description = etDescription.text.toString().trim()
+        val imageUriToEncode = selectedImageUri
+
+        setSubmittingState(true)
+
+        imageExecutor.execute {
+            val updatedImageBase64 = when {
+                imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
+                imageRemovedInEdit -> ""
+                else -> existingImageBase64
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
+                val updates = mapOf(
+                    "name" to name,
+                    "category" to category,
+                    "dateTime" to dateTime,
+                    "location" to location,
+                    "description" to description,
+                    "capacity" to capacity,
+                    "imageBase64" to updatedImageBase64
+                )
+
+                db.collection("events").document(id)
+                    .update(updates)
+                    .addOnSuccessListener {
+                        Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    .addOnFailureListener {
+                        setSubmittingState(false)
+                        Toast.makeText(this, "Failed to save changes. Please try again.", Toast.LENGTH_SHORT).show()
                     }
             }
         }
@@ -546,6 +698,10 @@ class EventCreation : AppCompatActivity() {
             etCapacity.error = "Capacity must be a positive whole number"
             return false
         }
+        if (editEventId != null && capacity < existingJoinedCount) {
+            etCapacity.error = "Capacity cannot be less than current attendees ($existingJoinedCount)"
+            return false
+        }
         etCapacity.error = null
         return true
     }
@@ -647,6 +803,7 @@ class EventCreation : AppCompatActivity() {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         if (savedUri != null) {
                             selectedImageUri = savedUri
+                            imageRemovedInEdit = false
                             ivEventPreview.setImageBitmap(cropped)
                             ivEventPreview.visibility = View.VISIBLE
                             btnRemoveImage.visibility = View.VISIBLE
