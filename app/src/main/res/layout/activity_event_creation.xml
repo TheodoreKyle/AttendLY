@@ -2,9 +2,11 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/svEventCreation"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#026D83"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
@@ -93,7 +95,6 @@
                     android:layout_height="wrap_content"
                     android:background="#265A71"
                     android:orientation="vertical"
-
                     android:padding="16dp">
 
                     <androidx.cardview.widget.CardView

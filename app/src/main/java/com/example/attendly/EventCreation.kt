@@ -5,26 +5,36 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
+import android.text.SpannableStringBuilder
+import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 
 class EventCreation : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
 
+    private lateinit var svEventCreation: ScrollView
     private lateinit var tvGreetings: TextView
     private lateinit var ivEventPreview: ImageView
     private lateinit var llUploadPlaceholder: LinearLayout
@@ -45,6 +55,33 @@ class EventCreation : AppCompatActivity() {
         "image/heif",
         "image/heic"
     )
+
+    // Automatically capitalizes the first non-whitespace character typed or pasted
+    private val firstLetterCapFilter = InputFilter { source, start, end, dest, dstart, _ ->
+        val hasLeadingChar = (0 until dstart).any { !dest[it].isWhitespace() }
+        if (hasLeadingChar) return@InputFilter null
+
+        var targetIndex = -1
+        for (i in start until end) {
+            if (!source[i].isWhitespace()) {
+                targetIndex = i
+                break
+            }
+        }
+
+        if (targetIndex == -1 || !source[targetIndex].isLowerCase()) {
+            return@InputFilter null
+        }
+
+        val updated = SpannableStringBuilder(source, start, end)
+        val offsetInUpdated = targetIndex - start
+        updated.replace(
+            offsetInUpdated,
+            offsetInUpdated + 1,
+            source[targetIndex].uppercaseChar().toString()
+        )
+        updated
+    }
 
     private val imagePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -68,11 +105,13 @@ class EventCreation : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_event_creation)
 
         auth = FirebaseAuth.getInstance()
         db = FirebaseFirestore.getInstance()
 
+        svEventCreation = findViewById(R.id.svEventCreation)
         tvGreetings = findViewById(R.id.tvGreetings)
         ivEventPreview = findViewById(R.id.ivEventPreview)
         llUploadPlaceholder = findViewById(R.id.llUploadPlaceholder)
@@ -105,7 +144,9 @@ class EventCreation : AppCompatActivity() {
             showDateAndTimePickers()
         }
 
-        setupFieldValidations()
+        setupKeyboardInsets()
+        setupAutoCapitalize()
+        setupFieldBehaviors()
     }
 
     override fun onResume() {
@@ -113,17 +154,112 @@ class EventCreation : AppCompatActivity() {
         loadUsername()
     }
 
-    private fun loadUsername() {
-        val currentUser = auth.currentUser
-        if (currentUser == null) {
-            return
+    private fun setupKeyboardInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(svEventCreation) { view, insets ->
+            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val navInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val bottomPadding = if (imeInsets.bottom > 0) {
+                imeInsets.bottom + dpToPx(32)
+            } else {
+                navInsets.bottom
+            }
+
+            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bottomPadding)
+
+            if (imeInsets.bottom > 0) {
+                view.post {
+                    val focused = currentFocus
+                    if (focused is EditText) {
+                        scrollToField(focused)
+                    }
+                }
+            }
+            insets
         }
+    }
+
+    private fun setupAutoCapitalize() {
+        listOf(etEventName, etCategory, etLocation, etDescription).forEach { editText ->
+            // Prepend filter while keeping existing XML filters (such as maxLength=600 on etDescription)
+            editText.filters = arrayOf(firstLetterCapFilter, *editText.filters)
+        }
+    }
+
+    private fun setupFieldBehaviors() {
+        bindFocusAndTypingScroll(etEventName) { validateEventName() }
+        bindFocusAndTypingScroll(etCategory) { validateCategory() }
+        bindFocusAndTypingScroll(etLocation) { validateLocation() }
+        bindFocusAndTypingScroll(etCapacity) { validateCapacity() }
+        bindFocusAndTypingScroll(etDescription) { validateDescription() }
+    }
+
+    private fun bindFocusAndTypingScroll(editText: EditText, onFocusLostValidate: () -> Unit) {
+        editText.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                svEventCreation.post { scrollToField(editText) }
+            } else {
+                onFocusLostValidate()
+            }
+        }
+
+        editText.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (editText.hasFocus()) {
+                    svEventCreation.post { scrollToField(editText, onlyIfNeeded = true) }
+                }
+            }
+        })
+    }
+
+    private fun scrollToField(editText: EditText, onlyIfNeeded: Boolean = false) {
+        val contentChild = svEventCreation.getChildAt(0) ?: return
+        val visibleHeight =
+            svEventCreation.height - svEventCreation.paddingTop - svEventCreation.paddingBottom
+        if (visibleHeight <= 0) return
+
+        val scrollViewLoc = IntArray(2)
+        val fieldLoc = IntArray(2)
+        svEventCreation.getLocationInWindow(scrollViewLoc)
+        editText.getLocationInWindow(fieldLoc)
+
+        val currentFieldTop = fieldLoc[1] - scrollViewLoc[1]
+        val fieldTopInContent = currentFieldTop + svEventCreation.scrollY
+
+        // Keep enough space above the EditText so its label is visible below the status bar
+        var desiredTopOffset = maxOf((visibleHeight * 0.25f).toInt(), dpToPx(84))
+        val bottomMargin = dpToPx(16)
+        if (desiredTopOffset + editText.height + bottomMargin > visibleHeight) {
+            desiredTopOffset =
+                (visibleHeight - editText.height - bottomMargin).coerceAtLeast(dpToPx(42))
+        }
+
+        val maxScrollY = (contentChild.height - visibleHeight).coerceAtLeast(0)
+        val targetScrollY = (fieldTopInContent - desiredTopOffset).coerceIn(0, maxScrollY)
+
+        if (onlyIfNeeded) {
+            val isBlockedByKeyboard = currentFieldTop + editText.height + bottomMargin > visibleHeight
+            val isTooHigh = currentFieldTop < dpToPx(48)
+            val isFarFromTarget = abs(svEventCreation.scrollY - targetScrollY) > dpToPx(24)
+            if (!isBlockedByKeyboard && !isTooHigh && !isFarFromTarget) return
+        }
+
+        svEventCreation.smoothScrollTo(0, targetScrollY)
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
+    }
+
+    private fun loadUsername() {
+        val currentUser = auth.currentUser ?: return
 
         db.collection("users").document(currentUser.uid).get()
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
                     val username = document.getString("username")
-                    if (username != null && username.isNotEmpty()) {
+                    if (!username.isNullOrEmpty()) {
                         tvGreetings.text = "Hi, $username!"
                     } else {
                         tvGreetings.text = "Hi, User!"
@@ -224,46 +360,10 @@ class EventCreation : AppCompatActivity() {
         return "$hour12:$minuteFormatted$amPm"
     }
 
-    private fun setupFieldValidations() {
-        etEventName.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                validateEventName()
-            }
-        }
-
-        etCategory.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                validateCategory()
-            }
-        }
-
-        etLocation.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                validateLocation()
-            }
-        }
-
-        etCapacity.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                validateCapacity()
-            }
-        }
-
-        etDescription.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                validateDescription()
-            }
-        }
-    }
-
     private fun validateEventName(): Boolean {
         val text = etEventName.text.toString().trim()
         if (text.length < 3) {
             etEventName.error = "Event name must be at least 3 characters long"
-            return false
-        }
-        if (!text[0].isUpperCase()) {
-            etEventName.error = "First letter must be capitalized"
             return false
         }
         etEventName.error = null
@@ -272,8 +372,8 @@ class EventCreation : AppCompatActivity() {
 
     private fun validateCategory(): Boolean {
         val text = etCategory.text.toString().trim()
-        if (text.isEmpty() || !text[0].isUpperCase()) {
-            etCategory.error = "First letter must be capitalized"
+        if (text.isEmpty()) {
+            etCategory.error = "Please enter a category"
             return false
         }
         etCategory.error = null
@@ -282,8 +382,8 @@ class EventCreation : AppCompatActivity() {
 
     private fun validateLocation(): Boolean {
         val text = etLocation.text.toString().trim()
-        if (text.isEmpty() || !text[0].isUpperCase()) {
-            etLocation.error = "First letter must be capitalized"
+        if (text.isEmpty()) {
+            etLocation.error = "Please enter a location"
             return false
         }
         etLocation.error = null
@@ -303,8 +403,8 @@ class EventCreation : AppCompatActivity() {
 
     private fun validateDescription(): Boolean {
         val text = etDescription.text.toString().trim()
-        if (text.isEmpty() || !text[0].isUpperCase()) {
-            etDescription.error = "First letter must be capitalized"
+        if (text.isEmpty()) {
+            etDescription.error = "Please enter a description"
             return false
         }
         if (text.length > 600) {
