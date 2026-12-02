@@ -16,12 +16,14 @@ import android.text.Editable
 import android.text.InputFilter
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -34,6 +36,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -60,8 +63,12 @@ class EventCreation : AppCompatActivity() {
     private lateinit var etLocation: EditText
     private lateinit var etCapacity: EditText
     private lateinit var etDescription: EditText
+    private lateinit var cvPublishButton: CardView
+    private lateinit var tvPublishText: TextView
+    private lateinit var pbPublishLoading: ProgressBar
 
     private var selectedImageUri: Uri? = null
+    private var isPublishing: Boolean = false
     private val imageExecutor = Executors.newSingleThreadExecutor()
 
     private val allowedMimeTypes = setOf(
@@ -147,6 +154,9 @@ class EventCreation : AppCompatActivity() {
         etLocation = findViewById(R.id.etLocation)
         etCapacity = findViewById(R.id.etCapacity)
         etDescription = findViewById(R.id.etDescription)
+        cvPublishButton = findViewById(R.id.cvPublishButton)
+        tvPublishText = findViewById(R.id.tvPublishText)
+        pbPublishLoading = findViewById(R.id.pbPublishLoading)
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
         val cvBackButton = findViewById<CardView>(R.id.cvBackButton)
@@ -168,13 +178,21 @@ class EventCreation : AppCompatActivity() {
         }
 
         cvUploadImage.setOnClickListener {
-            imagePickerLauncher.launch(
-                arrayOf("image/jpeg", "image/png", "image/webp", "image/heif", "image/heic")
-            )
+            if (!isPublishing) {
+                imagePickerLauncher.launch(
+                    arrayOf("image/jpeg", "image/png", "image/webp", "image/heif", "image/heic")
+                )
+            }
         }
 
         etDateTime.setOnClickListener {
-            showDateAndTimePickers()
+            if (!isPublishing) {
+                showDateAndTimePickers()
+            }
+        }
+
+        cvPublishButton.setOnClickListener {
+            publishEvent()
         }
 
         setupKeyboardInsets()
@@ -190,6 +208,99 @@ class EventCreation : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         imageExecutor.shutdown()
+    }
+
+    private fun setPublishLoading(loading: Boolean) {
+        isPublishing = loading
+        cvPublishButton.isEnabled = !loading
+        cvPublishButton.isClickable = !loading
+        cvPublishButton.alpha = if (loading) 0.8f else 1f
+        tvPublishText.visibility = if (loading) View.INVISIBLE else View.VISIBLE
+        pbPublishLoading.visibility = if (loading) View.VISIBLE else View.GONE
+    }
+
+    private fun publishEvent() {
+        if (isPublishing) return
+
+        val currentUid = auth.currentUser?.uid
+        if (currentUid == null) {
+            Toast.makeText(this, "Failed to publish event. Please log in again.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!validateAllFields()) {
+            focusFirstInvalidField()
+            return
+        }
+
+        val name = etEventName.text.toString().trim()
+        val category = etCategory.text.toString().trim()
+        val dateTime = etDateTime.text.toString().trim()
+        val location = etLocation.text.toString().trim()
+        val capacity = etCapacity.text.toString().trim().toInt()
+        val description = etDescription.text.toString().trim()
+        val imageUriToEncode = selectedImageUri
+
+        setPublishLoading(true)
+
+        imageExecutor.execute {
+            val imageBase64 = if (imageUriToEncode != null) {
+                encodeImageToBase64(imageUriToEncode)
+            } else {
+                ""
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
+                val eventData = hashMapOf(
+                    "name" to name,
+                    "category" to category,
+                    "dateTime" to dateTime,
+                    "location" to location,
+                    "description" to description,
+                    "capacity" to capacity,
+                    "joinedUsers" to emptyList<String>(),
+                    "creatorId" to currentUid,
+                    "imageName" to "",
+                    "imageBase64" to imageBase64
+                )
+
+                db.collection("events")
+                    .add(eventData)
+                    .addOnSuccessListener {
+                        Toast.makeText(this, "Event published!", Toast.LENGTH_SHORT).show()
+                        val intent = Intent(this, MainPage::class.java).apply {
+                            putExtra("OPEN_TAB", "CREATED")
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        }
+                        startActivity(intent)
+                        finish()
+                    }
+                    .addOnFailureListener {
+                        setPublishLoading(false)
+                        Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        }
+    }
+
+    private fun focusFirstInvalidField() {
+        val fields = listOf(etEventName, etCategory, etDateTime, etLocation, etCapacity, etDescription)
+        val firstInvalid = fields.firstOrNull { it.error != null } ?: return
+        firstInvalid.requestFocus()
+        svEventCreation.post { scrollToField(firstInvalid) }
+    }
+
+    private fun encodeImageToBase64(uri: Uri): String {
+        return try {
+            val bitmap = decodeSampledBitmap(uri, maxDimension = 800) ?: return ""
+            val outputStream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
+            Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) {
+            ""
+        }
     }
 
     private fun setupKeyboardInsets() {
@@ -453,7 +564,6 @@ class EventCreation : AppCompatActivity() {
         return true
     }
 
-    // Ready to be called once Publish functionality is added
     private fun validateAllFields(): Boolean {
         val validName = validateEventName()
         val validCategory = validateCategory()

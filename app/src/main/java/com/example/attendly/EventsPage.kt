@@ -1,5 +1,7 @@
 package com.example.attendly
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -137,7 +139,25 @@ class EventsPage : AppCompatActivity() {
                 val resId = if (imageName.isNotEmpty()) {
                     resources.getIdentifier(imageName, "drawable", packageName)
                 } else 0
-                ivEventBanner.setImageResource(if (resId != 0) resId else R.drawable.fillerimg)
+                val imageBase64 = doc.getString("imageBase64") ?: ""
+                if (imageBase64.isNotEmpty()) {
+                    try {
+                        val bytes = Base64.decode(imageBase64, Base64.DEFAULT)
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bitmap != null) {
+                            ivEventBanner.setImageBitmap(bitmap)
+                        } else {
+                            ivEventBanner.setImageResource(R.drawable.fillerimg)
+                        }
+                    } catch (e: Exception) {
+                        ivEventBanner.setImageResource(R.drawable.fillerimg)
+                    }
+                } else {
+                    val resId = if (imageName.isNotEmpty()) {
+                        resources.getIdentifier(imageName, "drawable", packageName)
+                    } else 0
+                    ivEventBanner.setImageResource(if (resId != 0) resId else R.drawable.fillerimg)
+                }
 
                 // Only refresh button appearance when no join/leave transaction is in progress
                 if (!isUpdatingJoin) {

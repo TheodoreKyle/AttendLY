@@ -24,6 +24,7 @@ class MainPage : AppCompatActivity() {
     private lateinit var loCreated: CardView
     private lateinit var loJoined: CardView
     private lateinit var ivCreatedMascot: ImageView
+    private lateinit var tvNoCreatedEvents: TextView
     private lateinit var tvNoJoinedEvents: TextView
 
     private lateinit var btnTabEvents: AppCompatButton
@@ -31,8 +32,10 @@ class MainPage : AppCompatActivity() {
     private lateinit var btnTabJoined: AppCompatButton
 
     private lateinit var rvEvents: RecyclerView
+    private lateinit var rvCreatedEvents: RecyclerView
     private lateinit var rvJoinedEvents: RecyclerView
     private lateinit var eventAdapter: EventAdapter
+    private lateinit var createdEventAdapter: EventAdapter
     private lateinit var joinedEventAdapter: EventAdapter
 
     private var eventsListener: ListenerRegistration? = null
@@ -51,6 +54,7 @@ class MainPage : AppCompatActivity() {
         loCreated = findViewById(R.id.loCreated)
         loJoined = findViewById(R.id.loJoined)
         ivCreatedMascot = findViewById(R.id.ivCreatedMascot)
+        tvNoCreatedEvents = findViewById(R.id.tvNoCreatedEvents)
         tvNoJoinedEvents = findViewById(R.id.tvNoJoinedEvents)
 
         btnTabEvents = findViewById(R.id.btnTabEvents)
@@ -58,6 +62,7 @@ class MainPage : AppCompatActivity() {
         btnTabJoined = findViewById(R.id.btnTabJoined)
 
         rvEvents = findViewById(R.id.rvEvents)
+        rvCreatedEvents = findViewById(R.id.rvCreatedEvents)
         rvJoinedEvents = findViewById(R.id.rvJoinedEvents)
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
@@ -65,10 +70,11 @@ class MainPage : AppCompatActivity() {
             startActivity(Intent(this, ProfilePage::class.java))
         }
 
-        val btnCreateEvent = findViewById<AppCompatButton>(R.id.btnCreateEvent)
-        btnCreateEvent.setOnClickListener {
+        val openEventCreation = {
             startActivity(Intent(this, EventCreation::class.java))
         }
+        findViewById<AppCompatButton>(R.id.btnCreateEvent).setOnClickListener { openEventCreation() }
+        findViewById<AppCompatButton>(R.id.btnCreateEventInCreated).setOnClickListener { openEventCreation() }
 
         val openEventDetails: (Event) -> Unit = { selectedEvent ->
             val intent = Intent(this, EventsPage::class.java)
@@ -80,16 +86,32 @@ class MainPage : AppCompatActivity() {
         rvEvents.layoutManager = LinearLayoutManager(this)
         rvEvents.adapter = eventAdapter
 
+        createdEventAdapter = EventAdapter(emptyList(), openEventDetails)
+        rvCreatedEvents.layoutManager = LinearLayoutManager(this)
+        rvCreatedEvents.adapter = createdEventAdapter
+
         joinedEventAdapter = EventAdapter(emptyList(), openEventDetails)
         rvJoinedEvents.layoutManager = LinearLayoutManager(this)
         rvJoinedEvents.adapter = joinedEventAdapter
 
         btnTabEvents.setOnClickListener { selectTab("EVENTS") }
+        btnTabCreated.setOnClickListener { selectTab("CREATED") }
         btnTabJoined.setOnClickListener { selectTab("JOINED") }
 
-        selectTab("EVENTS")
+        val initialTab = intent.getStringExtra("OPEN_TAB") ?: "EVENTS"
+        selectTab(initialTab)
+
         seedBuiltInEvents()
         listenForEvents()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val requestedTab = intent.getStringExtra("OPEN_TAB")
+        if (!requestedTab.isNullOrEmpty()) {
+            selectTab(requestedTab)
+        }
     }
 
     override fun onResume() {
@@ -113,7 +135,7 @@ class MainPage : AppCompatActivity() {
         styleTabButton(btnTabCreated, tab == "CREATED")
         styleTabButton(btnTabJoined, tab == "JOINED")
 
-        updateJoinedEmptyState()
+        updateFilteredListsAndEmptyStates()
     }
 
     private fun styleTabButton(button: AppCompatButton, isSelected: Boolean) {
@@ -126,23 +148,41 @@ class MainPage : AppCompatActivity() {
         }
     }
 
-    private fun updateJoinedEmptyState() {
+    private fun updateFilteredListsAndEmptyStates() {
         val currentUid = auth.currentUser?.uid
+
+        val createdEvents = if (currentUid != null) {
+            allEvents.filter { it.creatorId == currentUid }
+        } else {
+            emptyList()
+        }
+        createdEventAdapter.updateList(createdEvents)
+
         val joinedEvents = if (currentUid != null) {
             allEvents.filter { it.joinedUsers.contains(currentUid) }
         } else {
             emptyList()
         }
-
         joinedEventAdapter.updateList(joinedEvents)
 
-        if (currentTab == "JOINED") {
-            val isEmpty = joinedEvents.isEmpty()
-            tvNoJoinedEvents.visibility = if (isEmpty) View.VISIBLE else View.GONE
-            ivCreatedMascot.visibility = if (isEmpty) View.VISIBLE else View.GONE
-        } else {
-            tvNoJoinedEvents.visibility = View.GONE
-            ivCreatedMascot.visibility = View.GONE
+        when (currentTab) {
+            "CREATED" -> {
+                val isEmpty = createdEvents.isEmpty()
+                tvNoCreatedEvents.visibility = if (isEmpty) View.VISIBLE else View.GONE
+                tvNoJoinedEvents.visibility = View.GONE
+                ivCreatedMascot.visibility = if (isEmpty) View.VISIBLE else View.GONE
+            }
+            "JOINED" -> {
+                val isEmpty = joinedEvents.isEmpty()
+                tvNoJoinedEvents.visibility = if (isEmpty) View.VISIBLE else View.GONE
+                tvNoCreatedEvents.visibility = View.GONE
+                ivCreatedMascot.visibility = if (isEmpty) View.VISIBLE else View.GONE
+            }
+            else -> {
+                tvNoCreatedEvents.visibility = View.GONE
+                tvNoJoinedEvents.visibility = View.GONE
+                ivCreatedMascot.visibility = View.GONE
+            }
         }
     }
 
@@ -238,7 +278,7 @@ class MainPage : AppCompatActivity() {
 
             allEvents = events
             eventAdapter.updateList(allEvents)
-            updateJoinedEmptyState()
+            updateFilteredListsAndEmptyStates()
         }
     }
 }
