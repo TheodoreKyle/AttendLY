@@ -258,21 +258,38 @@
 
                         </LinearLayout>
 
-                        <!-- Join Button (Bottom-Right) -->
-                        <androidx.appcompat.widget.AppCompatButton
-                            android:id="@+id/btnJoin"
+                        <!-- Join / Leave Button with Loading Spinner (Bottom-Right) -->
+                        <FrameLayout
                             android:layout_width="136dp"
                             android:layout_height="44dp"
                             android:layout_gravity="end"
-                            android:layout_marginTop="14dp"
-                            android:background="@drawable/description_box"
-                            android:fontFamily="@font/jersey10"
-                            android:gravity="center"
-                            android:padding="0dp"
-                            android:text="Join"
-                            android:textAllCaps="false"
-                            android:textColor="#B8CEDB"
-                            android:textSize="26sp" />
+                            android:layout_marginTop="14dp">
+
+                            <androidx.appcompat.widget.AppCompatButton
+                                android:id="@+id/btnJoin"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@drawable/btn_join_bg"
+                                android:fontFamily="@font/jersey10"
+                                android:gravity="center"
+                                android:padding="0dp"
+                                android:text="Join"
+                                android:textAllCaps="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="26sp" />
+
+                            <ProgressBar
+                                android:id="@+id/pbJoinLoading"
+                                style="?android:attr/progressBarStyleSmall"
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:elevation="4dp"
+                                android:indeterminate="true"
+                                android:indeterminateTint="#FFFFFF"
+                                android:visibility="gone" />
+
+                        </FrameLayout>
 
                     </LinearLayout>
 

@@ -1,16 +1,19 @@
 package com.example.attendly
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatButton
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class EventsPage : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
@@ -25,11 +28,15 @@ class EventsPage : AppCompatActivity() {
     private lateinit var tvCapacity: TextView
     private lateinit var tvEventDescription: TextView
     private lateinit var btnJoin: AppCompatButton
+    private lateinit var pbJoinLoading: ProgressBar
 
     private var eventId: String? = null
+    private var eventListener: ListenerRegistration? = null
     private var isUserJoined: Boolean = false
     private var currentCount: Int = 0
     private var maxCapacity: Int = 0
+    private var isUpdatingJoin: Boolean = false
+    private var hasLoadedEvent: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +54,7 @@ class EventsPage : AppCompatActivity() {
         tvCapacity = findViewById(R.id.tvCapacity)
         tvEventDescription = findViewById(R.id.tvEventDescription)
         btnJoin = findViewById(R.id.btnJoin)
+        pbJoinLoading = findViewById(R.id.pbJoinLoading)
 
         val btnBack = findViewById<ImageButton>(R.id.Back)
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
@@ -64,6 +72,8 @@ class EventsPage : AppCompatActivity() {
             return
         }
 
+        // Show loading state until initial event data arrives
+        setJoinLoading(true)
         listenToEventDetails(eventId!!)
 
         btnJoin.setOnClickListener {
@@ -74,6 +84,11 @@ class EventsPage : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadUsername()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        eventListener?.remove()
     }
 
     private fun loadUsername() {
@@ -90,7 +105,7 @@ class EventsPage : AppCompatActivity() {
     private fun listenToEventDetails(id: String) {
         val currentUid = auth.currentUser?.uid
 
-        db.collection("events").document(id)
+        eventListener = db.collection("events").document(id)
             .addSnapshotListener { doc, error ->
                 if (error != null || doc == null || !doc.exists()) return@addSnapshotListener
 
@@ -109,6 +124,7 @@ class EventsPage : AppCompatActivity() {
                 currentCount = joinedUsers.size
                 maxCapacity = doc.getLong("capacity")?.toInt() ?: 0
                 isUserJoined = currentUid != null && joinedUsers.contains(currentUid)
+                hasLoadedEvent = true
 
                 tvEventTitle.text = name
                 tvCategory.text = category
@@ -123,53 +139,104 @@ class EventsPage : AppCompatActivity() {
                 } else 0
                 ivEventBanner.setImageResource(if (resId != 0) resId else R.drawable.fillerimg)
 
-                // Update Join button state
-                when {
-                    isUserJoined -> {
-                        btnJoin.text = "Leave"
-                        btnJoin.isEnabled = true
-                    }
-                    currentCount >= maxCapacity && maxCapacity > 0 -> {
-                        btnJoin.text = "Full"
-                        btnJoin.isEnabled = false
-                    }
-                    else -> {
-                        btnJoin.text = "Join"
-                        btnJoin.isEnabled = true
-                    }
+                // Only refresh button appearance when no join/leave transaction is in progress
+                if (!isUpdatingJoin) {
+                    setJoinLoading(false)
+                    updateJoinButtonState()
                 }
             }
     }
 
+    private fun setJoinLoading(loading: Boolean) {
+        if (loading) {
+            btnJoin.isEnabled = false
+            btnJoin.text = ""
+            btnJoin.alpha = 0.85f
+            pbJoinLoading.visibility = View.VISIBLE
+        } else {
+            pbJoinLoading.visibility = View.GONE
+            btnJoin.alpha = 1f
+        }
+    }
+
+    private fun updateJoinButtonState() {
+        when {
+            isUserJoined -> {
+                btnJoin.text = "Leave"
+                btnJoin.setBackgroundResource(R.drawable.btn_leave_bg)
+                btnJoin.setTextColor(Color.parseColor("#F5D0D2"))
+                btnJoin.isEnabled = true
+                btnJoin.alpha = 1f
+            }
+            currentCount >= maxCapacity && maxCapacity > 0 -> {
+                btnJoin.text = "Full"
+                btnJoin.setBackgroundResource(R.drawable.description_box)
+                btnJoin.setTextColor(Color.parseColor("#7A94A3"))
+                btnJoin.isEnabled = false
+                btnJoin.alpha = 0.7f
+            }
+            else -> {
+                btnJoin.text = "Join"
+                btnJoin.setBackgroundResource(R.drawable.btn_join_bg)
+                btnJoin.setTextColor(Color.parseColor("#D9F2E6"))
+                btnJoin.isEnabled = true
+                btnJoin.alpha = 1f
+            }
+        }
+    }
+
     private fun toggleJoinEvent() {
+        if (isUpdatingJoin || !hasLoadedEvent) return
+
         val uid = auth.currentUser?.uid ?: return
         val id = eventId ?: return
         val docRef = db.collection("events").document(id)
 
-        btnJoin.isEnabled = false
+        isUpdatingJoin = true
+        setJoinLoading(true)
 
-        if (isUserJoined) {
-            docRef.update("joinedUsers", FieldValue.arrayRemove(uid))
-                .addOnSuccessListener {
-                    Toast.makeText(this, "You left the event", Toast.LENGTH_SHORT).show()
-                }
-                .addOnFailureListener { e ->
-                    btnJoin.isEnabled = true
-                    Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-        } else {
-            if (currentCount >= maxCapacity && maxCapacity > 0) {
-                Toast.makeText(this, "Event is already full", Toast.LENGTH_SHORT).show()
-                return
+        // Use a Firestore transaction so capacity check + database update are atomic
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(docRef)
+            if (!snapshot.exists()) {
+                throw IllegalStateException("Event no longer exists")
             }
-            docRef.update("joinedUsers", FieldValue.arrayUnion(uid))
-                .addOnSuccessListener {
-                    Toast.makeText(this, "Successfully joined!", Toast.LENGTH_SHORT).show()
+
+            val joinedUsers = (snapshot.get("joinedUsers") as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.toMutableList()
+                ?: mutableListOf()
+
+            val capacity = snapshot.getLong("capacity")?.toInt() ?: 0
+            val alreadyJoined = joinedUsers.contains(uid)
+
+            if (alreadyJoined) {
+                joinedUsers.remove(uid)
+                transaction.update(docRef, "joinedUsers", joinedUsers)
+                false
+            } else {
+                if (capacity > 0 && joinedUsers.size >= capacity) {
+                    throw IllegalStateException("Event is already full")
                 }
-                .addOnFailureListener { e ->
-                    btnJoin.isEnabled = true
-                    Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
+                joinedUsers.add(uid)
+                transaction.update(docRef, "joinedUsers", joinedUsers)
+                true
+            }
+        }.addOnSuccessListener { joined ->
+            isUserJoined = joined
+            isUpdatingJoin = false
+            setJoinLoading(false)
+            updateJoinButtonState()
+
+            val message = if (joined) "Successfully joined!" else "You left the event"
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }.addOnFailureListener { e ->
+            isUpdatingJoin = false
+            setJoinLoading(false)
+            updateJoinButtonState()
+
+            val message = e.message ?: "Failed to update attendance"
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
     }
 }
