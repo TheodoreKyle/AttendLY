@@ -29,6 +29,7 @@ class EventsPage : AppCompatActivity() {
 
     private lateinit var tvGreetings: TextView
     private lateinit var ivEventBanner: ImageView
+    private lateinit var tvNoImagePlaceholder: TextView
     private lateinit var tvEventTitle: TextView
     private lateinit var tvCategory: TextView
     private lateinit var tvLocation: TextView
@@ -64,6 +65,7 @@ class EventsPage : AppCompatActivity() {
 
         tvGreetings = findViewById(R.id.tvGreetings)
         ivEventBanner = findViewById(R.id.ivEventBanner)
+        tvNoImagePlaceholder = findViewById(R.id.tvNoImagePlaceholder)
         tvEventTitle = findViewById(R.id.tvEventTitle)
         tvCategory = findViewById(R.id.tvCategory)
         tvLocation = findViewById(R.id.tvLocation)
@@ -143,6 +145,12 @@ class EventsPage : AppCompatActivity() {
             }
     }
 
+    private fun showNoImagePlaceholder() {
+        ivEventBanner.setImageDrawable(null)
+        ivEventBanner.visibility = View.GONE
+        tvNoImagePlaceholder.visibility = View.VISIBLE
+    }
+
     private fun listenToEventDetails(id: String) {
         val currentUid = auth.currentUser?.uid
 
@@ -192,17 +200,26 @@ class EventsPage : AppCompatActivity() {
                         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         if (bitmap != null) {
                             ivEventBanner.setImageBitmap(bitmap)
+                            ivEventBanner.visibility = View.VISIBLE
+                            tvNoImagePlaceholder.visibility = View.GONE
                         } else {
-                            ivEventBanner.setImageResource(R.drawable.fillerimg)
+                            showNoImagePlaceholder()
                         }
                     } catch (e: Exception) {
-                        ivEventBanner.setImageResource(R.drawable.fillerimg)
+                        showNoImagePlaceholder()
                     }
                 } else {
                     val resId = if (imageName.isNotEmpty()) {
                         resources.getIdentifier(imageName, "drawable", packageName)
                     } else 0
-                    ivEventBanner.setImageResource(if (resId != 0) resId else R.drawable.fillerimg)
+
+                    if (resId != 0) {
+                        ivEventBanner.setImageResource(resId)
+                        ivEventBanner.visibility = View.VISIBLE
+                        tvNoImagePlaceholder.visibility = View.GONE
+                    } else {
+                        showNoImagePlaceholder()
+                    }
                 }
 
                 if (isCreator) {
