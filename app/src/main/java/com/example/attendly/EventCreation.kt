@@ -1,15 +1,22 @@
 package com.example.attendly
 
 import android.app.DatePickerDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -18,16 +25,20 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatButton
 import androidx.cardview.widget.CardView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 
 class EventCreation : AppCompatActivity() {
 
@@ -36,7 +47,9 @@ class EventCreation : AppCompatActivity() {
 
     private lateinit var svEventCreation: ScrollView
     private lateinit var tvGreetings: TextView
+    private lateinit var cvUploadImage: CardView
     private lateinit var ivEventPreview: ImageView
+    private lateinit var btnRemoveImage: TextView
     private lateinit var llUploadPlaceholder: LinearLayout
     private lateinit var etEventName: EditText
     private lateinit var etCategory: EditText
@@ -89,10 +102,12 @@ class EventCreation : AppCompatActivity() {
         if (uri != null) {
             val mimeType = contentResolver.getType(uri)
             if (mimeType != null && allowedMimeTypes.contains(mimeType.lowercase(Locale.US))) {
-                selectedImageUri = uri
-                ivEventPreview.setImageURI(uri)
-                ivEventPreview.visibility = View.VISIBLE
-                llUploadPlaceholder.visibility = View.GONE
+                val bitmap = decodeSampledBitmap(uri, maxDimension = 1600)
+                if (bitmap != null) {
+                    showImageCropDialog(bitmap)
+                } else {
+                    Toast.makeText(this, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+                }
             } else {
                 Toast.makeText(
                     this,
@@ -113,7 +128,9 @@ class EventCreation : AppCompatActivity() {
 
         svEventCreation = findViewById(R.id.svEventCreation)
         tvGreetings = findViewById(R.id.tvGreetings)
+        cvUploadImage = findViewById(R.id.cvUploadImage)
         ivEventPreview = findViewById(R.id.ivEventPreview)
+        btnRemoveImage = findViewById(R.id.btnRemoveImage)
         llUploadPlaceholder = findViewById(R.id.llUploadPlaceholder)
         etEventName = findViewById(R.id.etEventName)
         etCategory = findViewById(R.id.etCategory)
@@ -124,7 +141,14 @@ class EventCreation : AppCompatActivity() {
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
         val cvBackButton = findViewById<CardView>(R.id.cvBackButton)
-        val cvUploadImage = findViewById<CardView>(R.id.cvUploadImage)
+
+        btnRemoveImage.setOnClickListener {
+            selectedImageUri = null
+            ivEventPreview.setImageDrawable(null)
+            ivEventPreview.visibility = View.GONE
+            btnRemoveImage.visibility = View.GONE
+            llUploadPlaceholder.visibility = View.VISIBLE
+        }
 
         ivProfileIcon.setOnClickListener {
             startActivity(Intent(this, ProfilePage::class.java))
@@ -431,5 +455,93 @@ class EventCreation : AppCompatActivity() {
         val validDescription = validateDescription()
 
         return validName && validCategory && validDateTime && validLocation && validCapacity && validDescription
+    }
+
+    private fun decodeSampledBitmap(uri: Uri, maxDimension: Int): Bitmap? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = ImageDecoder.createSource(contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val width = info.size.width
+                    val height = info.size.height
+                    val largest = max(width, height)
+                    if (largest > maxDimension) {
+                        val scale = maxDimension.toFloat() / largest
+                        decoder.setTargetSize((width * scale).toInt(), (height * scale).toInt())
+                    }
+                }
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+                    sampleSize *= 2
+                }
+
+                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun showImageCropDialog(bitmap: Bitmap) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_crop_image)
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+
+        val cropView = dialog.findViewById<BannerCropView>(R.id.bannerCropView)
+        val btnCancel = dialog.findViewById<AppCompatButton>(R.id.btnCropCancel)
+        val btnApply = dialog.findViewById<AppCompatButton>(R.id.btnCropApply)
+
+        // Match the exact aspect ratio of the banner box on screen
+        val bannerAspectRatio = if (cvUploadImage.width > 0 && cvUploadImage.height > 0) {
+            cvUploadImage.width.toFloat() / cvUploadImage.height.toFloat()
+        } else {
+            2f
+        }
+        cropView.setImage(bitmap, bannerAspectRatio)
+
+        btnCancel.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        btnApply.setOnClickListener {
+            val cropped = cropView.getCroppedBitmap()
+            if (cropped != null) {
+                val savedUri = saveCroppedBitmapToCache(cropped)
+                if (savedUri != null) {
+                    selectedImageUri = savedUri
+                    ivEventPreview.setImageBitmap(cropped)
+                    ivEventPreview.visibility = View.VISIBLE
+                    btnRemoveImage.visibility = View.VISIBLE
+                    llUploadPlaceholder.visibility = View.GONE
+                } else {
+                    Toast.makeText(this, "Failed to save cropped image.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun saveCroppedBitmapToCache(bitmap: Bitmap): Uri? {
+        return try {
+            val file = File(cacheDir, "cropped_event_banner_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            Uri.fromFile(file)
+        } catch (e: Exception) {
+            null
+        }
     }
 }
