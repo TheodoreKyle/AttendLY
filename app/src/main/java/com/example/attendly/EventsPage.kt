@@ -136,9 +136,6 @@ class EventsPage : AppCompatActivity() {
                 tvEventDescription.text = description
 
                 // Load drawable by name (e.g. "codm_br" -> R.drawable.codm_br)
-                val resId = if (imageName.isNotEmpty()) {
-                    resources.getIdentifier(imageName, "drawable", packageName)
-                } else 0
                 val imageBase64 = doc.getString("imageBase64") ?: ""
                 if (imageBase64.isNotEmpty()) {
                     try {
