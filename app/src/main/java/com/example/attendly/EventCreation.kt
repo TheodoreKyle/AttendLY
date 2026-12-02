@@ -6,7 +6,9 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +39,7 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -59,6 +62,7 @@ class EventCreation : AppCompatActivity() {
     private lateinit var etDescription: EditText
 
     private var selectedImageUri: Uri? = null
+    private val imageExecutor = Executors.newSingleThreadExecutor()
 
     private val allowedMimeTypes = setOf(
         "image/jpeg",
@@ -102,11 +106,16 @@ class EventCreation : AppCompatActivity() {
         if (uri != null) {
             val mimeType = contentResolver.getType(uri)
             if (mimeType != null && allowedMimeTypes.contains(mimeType.lowercase(Locale.US))) {
-                val bitmap = decodeSampledBitmap(uri, maxDimension = 1600)
-                if (bitmap != null) {
-                    showImageCropDialog(bitmap)
-                } else {
-                    Toast.makeText(this, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+                imageExecutor.execute {
+                    val bitmap = decodeSampledBitmap(uri, maxDimension = 1600)
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (bitmap != null) {
+                            showImageCropDialog(bitmap)
+                        } else {
+                            Toast.makeText(this, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             } else {
                 Toast.makeText(
@@ -176,6 +185,11 @@ class EventCreation : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadUsername()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        imageExecutor.shutdown()
     }
 
     private fun setupKeyboardInsets() {
@@ -492,10 +506,10 @@ class EventCreation : AppCompatActivity() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_crop_image)
-        dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
+        dialog.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
 
         val cropView = dialog.findViewById<BannerCropView>(R.id.bannerCropView)
         val btnCancel = dialog.findViewById<AppCompatButton>(R.id.btnCropCancel)
@@ -516,18 +530,26 @@ class EventCreation : AppCompatActivity() {
         btnApply.setOnClickListener {
             val cropped = cropView.getCroppedBitmap()
             if (cropped != null) {
-                val savedUri = saveCroppedBitmapToCache(cropped)
-                if (savedUri != null) {
-                    selectedImageUri = savedUri
-                    ivEventPreview.setImageBitmap(cropped)
-                    ivEventPreview.visibility = View.VISIBLE
-                    btnRemoveImage.visibility = View.VISIBLE
-                    llUploadPlaceholder.visibility = View.GONE
-                } else {
-                    Toast.makeText(this, "Failed to save cropped image.", Toast.LENGTH_SHORT).show()
+                btnApply.isEnabled = false
+                imageExecutor.execute {
+                    val savedUri = saveCroppedBitmapToCache(cropped)
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (savedUri != null) {
+                            selectedImageUri = savedUri
+                            ivEventPreview.setImageBitmap(cropped)
+                            ivEventPreview.visibility = View.VISIBLE
+                            btnRemoveImage.visibility = View.VISIBLE
+                            llUploadPlaceholder.visibility = View.GONE
+                        } else {
+                            Toast.makeText(this, "Failed to save cropped image.", Toast.LENGTH_SHORT).show()
+                        }
+                        dialog.dismiss()
+                    }
                 }
+            } else {
+                dialog.dismiss()
             }
-            dialog.dismiss()
         }
 
         dialog.show()

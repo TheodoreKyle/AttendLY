@@ -1,69 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#001824"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:background="#CC051923"
+    android:padding="20dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="12dp"
-        android:fontFamily="@font/jersey10"
-        android:text="Adjust Event Banner"
-        android:textColor="#FFFFFF"
-        android:textSize="32sp" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="12dp"
-        android:fontFamily="@font/jersey10"
-        android:text="Drag and pinch to choose what will be displayed"
-        android:textColor="#819BA6"
-        android:textSize="18sp" />
-
-    <com.example.attendly.BannerCropView
-        android:id="@+id/bannerCropView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#121212" />
-
-    <LinearLayout
+    <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp"
-        android:gravity="end"
-        android:orientation="horizontal">
+        android:layout_gravity="center"
+        app:cardBackgroundColor="#001824"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="8dp">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnCropCancel"
-            android:layout_width="110dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/description_box"
-            android:fontFamily="@font/jersey10"
-            android:text="Cancel"
-            android:textAllCaps="false"
-            android:textColor="#B8CEDB"
-            android:textSize="24sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnCropApply"
-            android:layout_width="110dp"
-            android:layout_height="44dp"
-            android:background="@drawable/btn_join_bg"
-            android:fontFamily="@font/jersey10"
-            android:text="Apply"
-            android:textAllCaps="false"
-            android:textColor="#D9F2E6"
-            android:textSize="24sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:fontFamily="@font/jersey10"
+                android:text="Adjust Event Banner"
+                android:textColor="#FFFFFF"
+                android:textSize="32sp" />
 
-    </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="12dp"
+                android:fontFamily="@font/jersey10"
+                android:text="Drag and pinch to choose what will be displayed"
+                android:textColor="#819BA6"
+                android:textSize="18sp" />
 
-</LinearLayout>
+            <!-- Rounded container matching cvUploadImage (12dp) -->
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="360dp"
+                app:cardBackgroundColor="#121212"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp">
+
+                <com.example.attendly.BannerCropView
+                    android:id="@+id/bannerCropView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#121212" />
+
+            </androidx.cardview.widget.CardView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="end"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnCropCancel"
+                    android:layout_width="110dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/description_box"
+                    android:fontFamily="@font/jersey10"
+                    android:text="Cancel"
+                    android:textAllCaps="false"
+                    android:textColor="#B8CEDB"
+                    android:textSize="24sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnCropApply"
+                    android:layout_width="110dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/btn_join_bg"
+                    android:fontFamily="@font/jersey10"
+                    android:text="Apply"
+                    android:textAllCaps="false"
+                    android:textColor="#D9F2E6"
+                    android:textSize="24sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </androidx.cardview.widget.CardView>
+
+</FrameLayout>
