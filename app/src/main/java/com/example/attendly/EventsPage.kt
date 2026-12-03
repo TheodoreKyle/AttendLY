@@ -203,11 +203,23 @@ class EventsPage : AppCompatActivity() {
 
         eventListener = db.collection("events").document(id)
             .addSnapshotListener { doc, error ->
-                if (error != null) return@addSnapshotListener
+                if (error != null) {
+                    setJoinLoading(false)
+                    if (!hasLoadedEvent) {
+                        btnJoin.text = "Unavailable"
+                        btnJoin.isEnabled = false
+                    }
+                    Toast.makeText(
+                        this,
+                        "Failed to load event: ${error.localizedMessage ?: "Please try again."}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@addSnapshotListener
+                }
 
-                // If the event was deleted, close this page
                 if (doc == null || !doc.exists()) {
-                    if (!isDeletingEvent && hasLoadedEvent) {
+                    setJoinLoading(false)
+                    if (!isDeletingEvent) {
                         Toast.makeText(this, "This event is no longer available", Toast.LENGTH_SHORT).show()
                         finish()
                     }

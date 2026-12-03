@@ -1,5 +1,6 @@
 package com.example.attendly
 
+import android.widget.Toast
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -259,7 +260,15 @@ class MainPage : AppCompatActivity() {
 
     private fun listenForEvents() {
         eventsListener = db.collection("events").addSnapshotListener { snapshots, error ->
-            if (error != null || snapshots == null) return@addSnapshotListener
+            if (error != null) {
+                Toast.makeText(
+                    this,
+                    "Failed to load events: ${error.localizedMessage ?: "Please try again."}",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@addSnapshotListener
+            }
+            if (snapshots == null) return@addSnapshotListener
 
             val events = snapshots.documents.map { doc ->
                 val joined = (doc.get("joinedUsers") as? List<*>)
