@@ -185,7 +185,7 @@ class EventCreation : AppCompatActivity() {
         cvCancelEditButton = findViewById(R.id.cvCancelEditButton)
 
         val ivProfileIcon = findViewById<ImageView>(R.id.imageView)
-        val cvBackButton = findViewById<CardView>(R.id.cvBackButton)
+        val cvBackButton = findViewById<View>(R.id.cvBackButton)
 
         btnRemoveImage.setOnClickListener {
             if (isSubmitting) return@setOnClickListener
