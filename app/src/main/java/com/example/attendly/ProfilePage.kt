@@ -119,6 +119,7 @@ class ProfilePage : AppCompatActivity() {
     private fun updateSaveButtonState() {
         val canSave = hasUnsavedChanges() && !isSaving
         btnSaveChanges.isEnabled = canSave
+        btnSaveChanges.isClickable = canSave
         btnSaveChanges.alpha = if (canSave) 1f else 0.5f
     }
 
@@ -142,11 +143,13 @@ class ProfilePage : AppCompatActivity() {
                     }
                     etAge.setText(originalAge)
 
+                    val savedGender = document.getString("gender") ?: ""
                     val genderOptions = resources.getStringArray(R.array.gender_options)
-                    val genderIndex = genderOptions.indexOfFirst { it.equals(originalGender, ignoreCase = true) }
+                    val genderIndex = genderOptions.indexOfFirst { it.equals(savedGender, ignoreCase = true) }
                     if (genderIndex > 0) {
-                        spGender.setSelection(genderIndex)
+                        spGender.setSelection(genderIndex, false)
                     }
+                    originalGender = spGender.selectedItem?.toString() ?: ""
 
                     val role = document.getString("role") ?: "user"
                     tvAccount.text = if (role.equals("admin", ignoreCase = true)) "Admin" else "Regular"
