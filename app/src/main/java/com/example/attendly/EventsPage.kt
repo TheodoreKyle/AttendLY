@@ -142,13 +142,23 @@ class EventsPage : AppCompatActivity() {
     }
 
     private fun loadUsername() {
+        val cached = UserSession.username
+        if (!cached.isNullOrEmpty()) {
+            tvGreetings.text = "Hi, $cached!"
+            return
+        }
+
         val uid = auth.currentUser?.uid ?: return
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
-                    val username = document.getString("username") ?: "User"
-                    UserSession.username = username
-                    tvGreetings.text = "Hi, $username!"
+                    val username = document.getString("username")
+                    if (!username.isNullOrEmpty()) {
+                        UserSession.username = username
+                        tvGreetings.text = "Hi, $username!"
+                    } else {
+                        tvGreetings.text = "Hi, User!"
+                    }
                 }
             }
     }

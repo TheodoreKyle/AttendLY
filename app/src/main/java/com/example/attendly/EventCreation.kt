@@ -644,9 +644,14 @@ class EventCreation : AppCompatActivity() {
     }
 
     private fun loadUsername() {
-        val currentUser = auth.currentUser ?: return
+        val cached = UserSession.username
+        if (!cached.isNullOrEmpty()) {
+            tvGreetings.text = "Hi, $cached!"
+            return
+        }
 
-        db.collection("users").document(currentUser.uid).get()
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
                     val username = document.getString("username")
