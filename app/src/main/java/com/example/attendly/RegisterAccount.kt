@@ -148,8 +148,9 @@ class RegisterAccount : AppCompatActivity() {
                         auth.createUserWithEmailAndPassword(email, password)
                             .addOnCompleteListener(this) { task ->
                                 if (task.isSuccessful) {
-                                    val uid = auth.currentUser?.uid
-                                    if (uid != null) {
+                                    val createdUser = auth.currentUser
+                                    val uid = createdUser?.uid
+                                    if (createdUser != null && uid != null) {
                                         val userData = hashMapOf(
                                             "fullName" to fullName,
                                             "username" to username,
@@ -171,9 +172,21 @@ class RegisterAccount : AppCompatActivity() {
                                                 finish()
                                             }
                                             .addOnFailureListener { e ->
-                                                btnCreate.isEnabled = true
-                                                Toast.makeText(this, "Failed to save profile: ${e.message}", Toast.LENGTH_LONG).show()
+                                                // Roll back the Auth account so no orphaned login is left without a Firestore profile
+                                                createdUser.delete().addOnCompleteListener {
+                                                    auth.signOut()
+                                                    UserSession.username = null
+                                                    btnCreate.isEnabled = true
+                                                    Toast.makeText(
+                                                        this,
+                                                        "Failed to save profile. Please try again. (${e.message})",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
                                             }
+                                    } else {
+                                        btnCreate.isEnabled = true
+                                        Toast.makeText(this, "Registration failed. Please try again.", Toast.LENGTH_LONG).show()
                                     }
                                 } else {
                                     btnCreate.isEnabled = true
