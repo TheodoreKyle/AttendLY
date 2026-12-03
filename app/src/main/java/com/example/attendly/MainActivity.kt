@@ -9,18 +9,19 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         auth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
 
         if (auth.currentUser != null) {
-            val intent = Intent(this, MainPage::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            startActivity(intent)
-            finish()
+            goToMainPage()
             return
         }
 
@@ -53,23 +54,52 @@ class MainActivity : AppCompatActivity() {
 
             btnSubmit.isEnabled = false
 
-            auth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this) { task ->
-                    if (task.isSuccessful) {
-                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
-                        val intent = Intent(this, MainPage::class.java)
-                        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        startActivity(intent)
-                        finish()
-                    } else {
-                        btnSubmit.isEnabled = true
-                        Toast.makeText(
-                            this,
-                            "Login failed: ${task.exception?.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+            NetworkManager.checkRealInternet { isOnline ->
+                if (isFinishing || isDestroyed) return@checkRealInternet
+                if (!isOnline) {
+                    btnSubmit.isEnabled = true
+                    NetworkManager.showOfflineDialogForActivity(this)
+                    return@checkRealInternet
                 }
+
+                auth.signInWithEmailAndPassword(email, password)
+                    .addOnCompleteListener(this) { task ->
+                        if (task.isSuccessful) {
+                            val uid = auth.currentUser?.uid
+                            if (uid != null) {
+                                db.collection("users").document(uid).get()
+                                    .addOnSuccessListener { doc ->
+                                        val username = doc?.getString("username")
+                                        UserSession.username =
+                                            if (!username.isNullOrEmpty()) username else "User"
+                                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
+                                        goToMainPage()
+                                    }
+                                    .addOnFailureListener {
+                                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
+                                        goToMainPage()
+                                    }
+                            } else {
+                                Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
+                                goToMainPage()
+                            }
+                        } else {
+                            btnSubmit.isEnabled = true
+                            Toast.makeText(
+                                this,
+                                "Login failed: ${task.exception?.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+            }
         }
+    }
+
+    private fun goToMainPage() {
+        val intent = Intent(this, MainPage::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        startActivity(intent)
+        finish()
     }
 }
