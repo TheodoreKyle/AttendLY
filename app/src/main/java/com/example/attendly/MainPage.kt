@@ -1,21 +1,27 @@
 package com.example.attendly
 
-import android.widget.Toast
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatButton
 import androidx.cardview.widget.CardView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.DocumentSnapshot
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -23,6 +29,10 @@ class MainPage : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
     private lateinit var tvGreetings: TextView
+
+    private lateinit var etSearchEvents: EditText
+    private lateinit var btnClearSearch: TextView
+    private lateinit var tvNoSearchResults: TextView
 
     private lateinit var loEvents: CardView
     private lateinit var loCreated: CardView
@@ -45,6 +55,7 @@ class MainPage : AppCompatActivity() {
     private var eventsListener: ListenerRegistration? = null
     private var allEvents: List<Event> = emptyList()
     private var currentTab: String = "EVENTS"
+    private var currentSearchQuery: String = ""
     private var hasCheckedBuiltInEvents: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +67,11 @@ class MainPage : AppCompatActivity() {
 
         tvGreetings = findViewById(R.id.tvGreetings)
         UserSession.username?.let { tvGreetings.text = "Hi, $it!" }
+
+        etSearchEvents = findViewById(R.id.etSearchEvents)
+        btnClearSearch = findViewById(R.id.btnClearSearch)
+        tvNoSearchResults = findViewById(R.id.tvNoSearchResults)
+
         loEvents = findViewById(R.id.loEvents)
         loCreated = findViewById(R.id.loCreated)
         loJoined = findViewById(R.id.loJoined)
@@ -104,6 +120,8 @@ class MainPage : AppCompatActivity() {
         btnTabCreated.setOnClickListener { selectTab("CREATED") }
         btnTabJoined.setOnClickListener { selectTab("JOINED") }
 
+        setupSearchBar()
+
         val initialTab = intent.getStringExtra("OPEN_TAB") ?: "EVENTS"
         selectTab(initialTab)
 
@@ -127,6 +145,42 @@ class MainPage : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         eventsListener?.remove()
+    }
+
+    private fun setupSearchBar() {
+        etSearchEvents.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val raw = s?.toString() ?: ""
+                btnClearSearch.visibility = if (raw.isNotEmpty()) View.VISIBLE else View.GONE
+                // Strip control characters and cap length; matched as literal text only
+                currentSearchQuery = raw.replace(Regex("[\\p{Cntrl}]"), "").trim().take(60)
+                updateFilteredListsAndEmptyStates()
+            }
+        })
+
+        etSearchEvents.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(v.windowToken, 0)
+                v.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+
+        btnClearSearch.setOnClickListener {
+            etSearchEvents.setText("")
+            etSearchEvents.clearFocus()
+        }
+    }
+
+    private fun matchesSearch(event: Event, query: String): Boolean {
+        if (query.isEmpty()) return true
+        return event.name.contains(query, ignoreCase = true) ||
+                event.category.contains(query, ignoreCase = true)
     }
 
     private fun selectTab(tab: String) {
@@ -155,21 +209,40 @@ class MainPage : AppCompatActivity() {
 
     private fun updateFilteredListsAndEmptyStates() {
         val currentUid = auth.currentUser?.uid
+        val isSearching = currentSearchQuery.isNotEmpty()
+
+        val filteredAllEvents = allEvents.filter { matchesSearch(it, currentSearchQuery) }
+        eventAdapter.updateList(filteredAllEvents)
 
         val createdEvents = if (currentUid != null) {
-            allEvents.filter { it.creatorId == currentUid }
+            filteredAllEvents.filter { it.creatorId == currentUid }
         } else {
             emptyList()
         }
         createdEventAdapter.updateList(createdEvents)
 
         val joinedEvents = if (currentUid != null) {
-            allEvents.filter { it.joinedUsers.contains(currentUid) }
+            filteredAllEvents.filter { it.joinedUsers.contains(currentUid) }
         } else {
             emptyList()
         }
         joinedEventAdapter.updateList(joinedEvents)
 
+        if (isSearching) {
+            tvNoCreatedEvents.visibility = View.GONE
+            tvNoJoinedEvents.visibility = View.GONE
+            ivCreatedMascot.visibility = View.GONE
+
+            val activeListEmpty = when (currentTab) {
+                "CREATED" -> createdEvents.isEmpty()
+                "JOINED" -> joinedEvents.isEmpty()
+                else -> filteredAllEvents.isEmpty()
+            }
+            tvNoSearchResults.visibility = if (activeListEmpty) View.VISIBLE else View.GONE
+            return
+        }
+
+        tvNoSearchResults.visibility = View.GONE
         when (currentTab) {
             "CREATED" -> {
                 val isEmpty = createdEvents.isEmpty()
@@ -301,7 +374,6 @@ class MainPage : AppCompatActivity() {
             }
 
             allEvents = events.sortedBy { parseEventStartTimestamp(it.dateTime) }
-            eventAdapter.updateList(allEvents)
             updateFilteredListsAndEmptyStates()
         }
     }

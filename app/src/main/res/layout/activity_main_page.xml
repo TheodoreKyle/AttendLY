@@ -58,23 +58,43 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/glass_container"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="8dp">
 
                 <EditText
                     android:id="@+id/etSearchEvents"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="40dp"
+                    android:layout_weight="1"
                     android:background="@drawable/edittext_box"
                     android:drawableStart="@android:drawable/ic_menu_search"
                     android:drawablePadding="8dp"
                     android:fontFamily="@font/jersey10"
-                    android:hint="Search events..."
+                    android:hint="Search by name or category..."
+                    android:imeOptions="actionSearch"
                     android:inputType="text"
+                    android:maxLength="60"
+                    android:maxLines="1"
                     android:paddingHorizontal="12dp"
                     android:textColor="#FFFFFF"
                     android:textColorHint="#4A6B7C"
                     android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/btnClearSearch"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/edittext_box"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/jersey10"
+                    android:gravity="center"
+                    android:text="X"
+                    android:textColor="#B8CEDB"
+                    android:textSize="20sp"
+                    android:visibility="gone" />
 
             </LinearLayout>
 
@@ -250,6 +270,19 @@
                 android:visibility="gone"
                 android:elevation="10dp"
                 app:srcCompat="@drawable/attendlymasc4" />
+
+            <TextView
+                android:id="@+id/tvNoSearchResults"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:elevation="12dp"
+                android:fontFamily="@font/jersey10"
+                android:gravity="center"
+                android:text="No Events Found"
+                android:textColor="#819BA6"
+                android:textSize="30sp"
+                android:visibility="gone" />
 
         </FrameLayout>
 
