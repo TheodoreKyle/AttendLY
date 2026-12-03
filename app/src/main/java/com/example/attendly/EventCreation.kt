@@ -156,6 +156,8 @@ class EventCreation : AppCompatActivity() {
 
         svEventCreation = findViewById(R.id.svEventCreation)
         tvGreetings = findViewById(R.id.tvGreetings)
+        UserSession.username?.let { tvGreetings.text = "Hi, $it!" }
+
         cvUploadImage = findViewById(R.id.cvUploadImage)
         ivEventPreview = findViewById(R.id.ivEventPreview)
         btnRemoveImage = findViewById(R.id.btnRemoveImage)
@@ -579,6 +581,7 @@ class EventCreation : AppCompatActivity() {
                 if (document != null && document.exists()) {
                     val username = document.getString("username")
                     if (!username.isNullOrEmpty()) {
+                        UserSession.username = username
                         tvGreetings.text = "Hi, $username!"
                     } else {
                         tvGreetings.text = "Hi, User!"
@@ -599,10 +602,15 @@ class EventCreation : AppCompatActivity() {
                 val pickedDate = Calendar.getInstance()
                 pickedDate.set(selectedYear, selectedMonth, selectedDay)
 
+                val today = Calendar.getInstance()
+                val isToday = selectedYear == today.get(Calendar.YEAR) &&
+                        selectedMonth == today.get(Calendar.MONTH) &&
+                        selectedDay == today.get(Calendar.DAY_OF_MONTH)
+
                 val dateFormat = SimpleDateFormat("MMM. d, yyyy", Locale.US)
                 val formattedDate = dateFormat.format(pickedDate.time)
 
-                showStartTimePicker(formattedDate)
+                showStartTimePicker(formattedDate, isToday)
             },
             year,
             month,
@@ -614,14 +622,45 @@ class EventCreation : AppCompatActivity() {
         datePicker.show()
     }
 
-    private fun showStartTimePicker(formattedDate: String) {
+    private fun showStartTimePicker(formattedDate: String, isToday: Boolean) {
+        val now = Calendar.getInstance()
+        val defaultHour = if (isToday) now.get(Calendar.HOUR_OF_DAY) else 9
+        val defaultMinute = if (isToday) (now.get(Calendar.MINUTE) + 1).coerceAtMost(59) else 0
+
         val startPicker = TimePickerDialog(
             this,
             { _, startHour, startMinute ->
+                if (isToday) {
+                    val currentNow = Calendar.getInstance()
+                    val currentTotalMinutes =
+                        (currentNow.get(Calendar.HOUR_OF_DAY) * 60) + currentNow.get(Calendar.MINUTE)
+                    val selectedTotalMinutes = (startHour * 60) + startMinute
+
+                    if (selectedTotalMinutes <= currentTotalMinutes) {
+                        Toast.makeText(
+                            this,
+                            "Start time must be later than the current time",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showStartTimePicker(formattedDate, true)
+                        return@TimePickerDialog
+                    }
+                }
+
+                if (startHour == 23 && startMinute == 59) {
+                    Toast.makeText(
+                        this,
+                        "Please choose an earlier start time so an end time can be set",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showStartTimePicker(formattedDate, isToday)
+                    return@TimePickerDialog
+                }
+
                 showEndTimePicker(formattedDate, startHour, startMinute)
             },
-            9,
-            0,
+            defaultHour,
+            defaultMinute,
             false
         )
         startPicker.setTitle("Select Start Time")
