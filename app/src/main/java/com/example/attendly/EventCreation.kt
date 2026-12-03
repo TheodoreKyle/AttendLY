@@ -342,44 +342,53 @@ class EventCreation : AppCompatActivity() {
 
         setSubmittingState(true)
 
-        imageExecutor.execute {
-            val imageBase64 = if (imageUriToEncode != null) {
-                encodeImageToBase64(imageUriToEncode)
-            } else {
-                ""
+        NetworkManager.checkRealInternet { isOnline ->
+            if (isFinishing || isDestroyed) return@checkRealInternet
+            if (!isOnline) {
+                setSubmittingState(false)
+                NetworkManager.showOfflineDialogForActivity(this)
+                return@checkRealInternet
             }
 
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+            imageExecutor.execute {
+                val imageBase64 = if (imageUriToEncode != null) {
+                    encodeImageToBase64(imageUriToEncode)
+                } else {
+                    ""
+                }
 
-                val eventData = hashMapOf(
-                    "name" to name,
-                    "category" to category,
-                    "dateTime" to dateTime,
-                    "location" to location,
-                    "description" to description,
-                    "capacity" to capacity,
-                    "joinedUsers" to listOf(currentUid),
-                    "creatorId" to currentUid,
-                    "imageName" to "",
-                    "imageBase64" to imageBase64
-                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
 
-                db.collection("events")
-                    .add(eventData)
-                    .addOnSuccessListener {
-                        Toast.makeText(this, "Event published!", Toast.LENGTH_SHORT).show()
-                        val intent = Intent(this, MainPage::class.java).apply {
-                            putExtra("OPEN_TAB", "CREATED")
-                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    val eventData = hashMapOf(
+                        "name" to name,
+                        "category" to category,
+                        "dateTime" to dateTime,
+                        "location" to location,
+                        "description" to description,
+                        "capacity" to capacity,
+                        "joinedUsers" to listOf(currentUid),
+                        "creatorId" to currentUid,
+                        "imageName" to "",
+                        "imageBase64" to imageBase64
+                    )
+
+                    db.collection("events")
+                        .add(eventData)
+                        .addOnSuccessListener {
+                            Toast.makeText(this, "Event published!", Toast.LENGTH_SHORT).show()
+                            val intent = Intent(this, MainPage::class.java).apply {
+                                putExtra("OPEN_TAB", "CREATED")
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            }
+                            startActivity(intent)
+                            finish()
                         }
-                        startActivity(intent)
-                        finish()
-                    }
-                    .addOnFailureListener {
-                        setSubmittingState(false)
-                        Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
-                    }
+                        .addOnFailureListener {
+                            setSubmittingState(false)
+                            Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
+                        }
+                }
             }
         }
     }
@@ -403,36 +412,45 @@ class EventCreation : AppCompatActivity() {
 
         setSubmittingState(true)
 
-        imageExecutor.execute {
-            val updatedImageBase64 = when {
-                imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
-                imageRemovedInEdit -> ""
-                else -> existingImageBase64
+        NetworkManager.checkRealInternet { isOnline ->
+            if (isFinishing || isDestroyed) return@checkRealInternet
+            if (!isOnline) {
+                setSubmittingState(false)
+                NetworkManager.showOfflineDialogForActivity(this)
+                return@checkRealInternet
             }
 
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+            imageExecutor.execute {
+                val updatedImageBase64 = when {
+                    imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
+                    imageRemovedInEdit -> ""
+                    else -> existingImageBase64
+                }
 
-                val updates = mapOf(
-                    "name" to name,
-                    "category" to category,
-                    "dateTime" to dateTime,
-                    "location" to location,
-                    "description" to description,
-                    "capacity" to capacity,
-                    "imageBase64" to updatedImageBase64
-                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
 
-                db.collection("events").document(id)
-                    .update(updates)
-                    .addOnSuccessListener {
-                        Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
-                        finish()
-                    }
-                    .addOnFailureListener {
-                        setSubmittingState(false)
-                        Toast.makeText(this, "Failed to save changes. Please try again.", Toast.LENGTH_SHORT).show()
-                    }
+                    val updates = mapOf(
+                        "name" to name,
+                        "category" to category,
+                        "dateTime" to dateTime,
+                        "location" to location,
+                        "description" to description,
+                        "capacity" to capacity,
+                        "imageBase64" to updatedImageBase64
+                    )
+
+                    db.collection("events").document(id)
+                        .update(updates)
+                        .addOnSuccessListener {
+                            Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
+                        .addOnFailureListener {
+                            setSubmittingState(false)
+                            Toast.makeText(this, "Failed to save changes. Please try again.", Toast.LENGTH_SHORT).show()
+                        }
+                }
             }
         }
     }

@@ -269,14 +269,9 @@ class EventsPage : AppCompatActivity() {
             btnDeleteEvent.isEnabled = false
             btnModifyEvent.isEnabled = false
 
-            db.collection("events").document(id)
-                .delete()
-                .addOnSuccessListener {
-                    dialog.dismiss()
-                    Toast.makeText(this, "Event deleted.", Toast.LENGTH_SHORT).show()
-                    finish()
-                }
-                .addOnFailureListener {
+            NetworkManager.checkRealInternet { isOnline ->
+                if (isFinishing || isDestroyed) return@checkRealInternet
+                if (!isOnline) {
                     isDeletingEvent = false
                     dialog.setCancelable(true)
                     btnNo.isEnabled = true
@@ -285,8 +280,30 @@ class EventsPage : AppCompatActivity() {
                     pbDeleteLoading.visibility = View.GONE
                     btnDeleteEvent.isEnabled = true
                     btnModifyEvent.isEnabled = true
-                    Toast.makeText(this, "Failed to delete event. Please try again.", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                    NetworkManager.showOfflineDialogForActivity(this)
+                    return@checkRealInternet
                 }
+
+                db.collection("events").document(id)
+                    .delete()
+                    .addOnSuccessListener {
+                        dialog.dismiss()
+                        Toast.makeText(this, "Event deleted.", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    .addOnFailureListener {
+                        isDeletingEvent = false
+                        dialog.setCancelable(true)
+                        btnNo.isEnabled = true
+                        btnYes.isEnabled = true
+                        btnYes.text = "Yes"
+                        pbDeleteLoading.visibility = View.GONE
+                        btnDeleteEvent.isEnabled = true
+                        btnModifyEvent.isEnabled = true
+                        Toast.makeText(this, "Failed to delete event. Please try again.", Toast.LENGTH_SHORT).show()
+                    }
+            }
         }
 
         dialog.show()

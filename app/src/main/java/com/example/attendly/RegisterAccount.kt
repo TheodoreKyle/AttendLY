@@ -46,7 +46,7 @@ class RegisterAccount : AppCompatActivity() {
         }
 
         btnCreate.setOnClickListener {
-            val fullName = etFullName.text.toString().trim()
+            val fullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
             val username = etUsername.text.toString().trim()
             val ageText = etAge.text.toString().trim()
             val gender = spGender.selectedItem.toString()
@@ -100,41 +100,92 @@ class RegisterAccount : AppCompatActivity() {
             // Disable button to prevent duplicate submissions
             btnCreate.isEnabled = false
 
-            // 7. Create Firebase Auth account
-            auth.createUserWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this) { task ->
-                    if (task.isSuccessful) {
-                        val uid = auth.currentUser?.uid
-                        if (uid != null) {
-                            val userData = hashMapOf(
-                                "fullName" to fullName,
-                                "username" to username,
-                                "age" to age,
-                                "gender" to gender,
-                                "email" to email,
-                                "role" to "user"
-                            )
-
-                            // 8. Save profile to Firestore under users/{uid}
-                            db.collection("users").document(uid)
-                                .set(userData)
-                                .addOnSuccessListener {
-                                    Toast.makeText(this, "Account created!", Toast.LENGTH_SHORT).show()
-                                    val intent = Intent(this, MainPage::class.java)
-                                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                    startActivity(intent)
-                                    finish()
-                                }
-                                .addOnFailureListener { e ->
-                                    btnCreate.isEnabled = true
-                                    Toast.makeText(this, "Failed to save profile: ${e.message}", Toast.LENGTH_LONG).show()
-                                }
-                        }
-                    } else {
-                        btnCreate.isEnabled = true
-                        Toast.makeText(this, "Registration failed: ${task.exception?.message}", Toast.LENGTH_LONG).show()
-                    }
+            // 7. Verify internet and check for duplicate Full Name / Username before creating Auth account
+            NetworkManager.checkRealInternet { isOnline ->
+                if (isFinishing || isDestroyed) return@checkRealInternet
+                if (!isOnline) {
+                    btnCreate.isEnabled = true
+                    NetworkManager.showOfflineDialogForActivity(this)
+                    return@checkRealInternet
                 }
+
+                db.collection("users").get()
+                    .addOnSuccessListener { snapshots ->
+                        var fullNameTaken = false
+                        var usernameTaken = false
+
+                        for (doc in snapshots.documents) {
+                            val existingFullName = doc.getString("fullName")
+                                ?.trim()
+                                ?.replace(Regex("\\s+"), " ")
+                            val existingUsername = doc.getString("username")?.trim()
+
+                            if (existingFullName.equals(fullName, ignoreCase = true)) {
+                                fullNameTaken = true
+                            }
+                            if (existingUsername.equals(username, ignoreCase = true)) {
+                                usernameTaken = true
+                            }
+                        }
+
+                        if (fullNameTaken || usernameTaken) {
+                            btnCreate.isEnabled = true
+                            if (fullNameTaken) {
+                                etFullName.error = "This full name is already registered. Please re-enter."
+                            }
+                            if (usernameTaken) {
+                                etUsername.error = "This username is already taken. Please enter another."
+                            }
+                            if (fullNameTaken) {
+                                etFullName.requestFocus()
+                            } else {
+                                etUsername.requestFocus()
+                            }
+                            return@addOnSuccessListener
+                        }
+
+                        // 8. Create Firebase Auth account
+                        auth.createUserWithEmailAndPassword(email, password)
+                            .addOnCompleteListener(this) { task ->
+                                if (task.isSuccessful) {
+                                    val uid = auth.currentUser?.uid
+                                    if (uid != null) {
+                                        val userData = hashMapOf(
+                                            "fullName" to fullName,
+                                            "username" to username,
+                                            "age" to age,
+                                            "gender" to gender,
+                                            "email" to email,
+                                            "role" to "user"
+                                        )
+
+                                        // 9. Save profile to Firestore under users/{uid}
+                                        db.collection("users").document(uid)
+                                            .set(userData)
+                                            .addOnSuccessListener {
+                                                UserSession.username = username
+                                                Toast.makeText(this, "Account created!", Toast.LENGTH_SHORT).show()
+                                                val intent = Intent(this, MainPage::class.java)
+                                                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                                startActivity(intent)
+                                                finish()
+                                            }
+                                            .addOnFailureListener { e ->
+                                                btnCreate.isEnabled = true
+                                                Toast.makeText(this, "Failed to save profile: ${e.message}", Toast.LENGTH_LONG).show()
+                                            }
+                                    }
+                                } else {
+                                    btnCreate.isEnabled = true
+                                    Toast.makeText(this, "Registration failed: ${task.exception?.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                    }
+                    .addOnFailureListener { e ->
+                        btnCreate.isEnabled = true
+                        Toast.makeText(this, "Could not verify account details: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+            }
         }
     }
 

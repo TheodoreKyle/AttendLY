@@ -5,9 +5,12 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -30,6 +33,13 @@ class ProfilePage : AppCompatActivity() {
     private lateinit var tvAccount: TextView
     private lateinit var btnSaveChanges: Button
 
+    private var originalFullName: String = ""
+    private var originalUsername: String = ""
+    private var originalAge: String = ""
+    private var originalGender: String = ""
+    private var isProfileLoaded: Boolean = false
+    private var isSaving: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_profile_page)
@@ -44,6 +54,9 @@ class ProfilePage : AppCompatActivity() {
         tvAccount = findViewById(R.id.tvProfileAccount)
         btnSaveChanges = findViewById(R.id.btnSaveChanges)
 
+        // Disable Save Changes until profile loads and an actual edit is made
+        updateSaveButtonState()
+
         // Pre-fill cached username immediately if available
         UserSession.username?.let { etUsername.setText(it) }
 
@@ -51,6 +64,7 @@ class ProfilePage : AppCompatActivity() {
         val btnBack = findViewById<Button>(R.id.btnBack)
 
         setupGenderSpinner(spGender)
+        setupChangeListeners()
         loadUserProfile()
 
         btnSaveChanges.setOnClickListener {
@@ -66,32 +80,79 @@ class ProfilePage : AppCompatActivity() {
         }
     }
 
+    private fun setupChangeListeners() {
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                updateSaveButtonState()
+            }
+        }
+
+        etFullName.addTextChangedListener(watcher)
+        etUsername.addTextChangedListener(watcher)
+        etAge.addTextChangedListener(watcher)
+
+        spGender.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateSaveButtonState()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun hasUnsavedChanges(): Boolean {
+        if (!isProfileLoaded) return false
+
+        val currentFullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
+        val currentUsername = etUsername.text.toString().trim()
+        val currentAge = etAge.text.toString().trim()
+        val currentGender = spGender.selectedItem?.toString() ?: ""
+
+        return currentFullName != originalFullName ||
+                currentUsername != originalUsername ||
+                currentAge != originalAge ||
+                !currentGender.equals(originalGender, ignoreCase = true)
+    }
+
+    private fun updateSaveButtonState() {
+        val canSave = hasUnsavedChanges() && !isSaving
+        btnSaveChanges.isEnabled = canSave
+        btnSaveChanges.alpha = if (canSave) 1f else 0.5f
+    }
+
     private fun loadUserProfile() {
         val uid = auth.currentUser?.uid ?: return
 
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
-                    etFullName.setText(document.getString("fullName") ?: "")
+                    originalFullName = (document.getString("fullName") ?: "")
+                        .trim()
+                        .replace(Regex("\\s+"), " ")
+                    originalUsername = (document.getString("username") ?: "").trim()
+                    originalAge = document.getLong("age")?.toString() ?: ""
+                    originalGender = document.getString("gender") ?: ""
 
-                    val username = document.getString("username") ?: ""
-                    etUsername.setText(username)
-                    if (username.isNotEmpty()) {
-                        UserSession.username = username
+                    etFullName.setText(originalFullName)
+                    etUsername.setText(originalUsername)
+                    if (originalUsername.isNotEmpty()) {
+                        UserSession.username = originalUsername
                     }
+                    etAge.setText(originalAge)
 
-                    val age = document.getLong("age")
-                    etAge.setText(age?.toString() ?: "")
-
-                    val savedGender = document.getString("gender") ?: ""
                     val genderOptions = resources.getStringArray(R.array.gender_options)
-                    val genderIndex = genderOptions.indexOfFirst { it.equals(savedGender, ignoreCase = true) }
+                    val genderIndex = genderOptions.indexOfFirst { it.equals(originalGender, ignoreCase = true) }
                     if (genderIndex > 0) {
                         spGender.setSelection(genderIndex)
                     }
 
                     val role = document.getString("role") ?: "user"
                     tvAccount.text = if (role.equals("admin", ignoreCase = true)) "Admin" else "Regular"
+
+                    isProfileLoaded = true
+                    updateSaveButtonState()
                 }
             }
             .addOnFailureListener { e ->
@@ -100,9 +161,11 @@ class ProfilePage : AppCompatActivity() {
     }
 
     private fun saveProfileChanges() {
+        if (!hasUnsavedChanges() || isSaving) return
+
         val uid = auth.currentUser?.uid ?: return
 
-        val fullName = etFullName.text.toString().trim()
+        val fullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
         val username = etUsername.text.toString().trim()
         val ageText = etAge.text.toString().trim()
         val gender = spGender.selectedItem.toString()
@@ -137,26 +200,89 @@ class ProfilePage : AppCompatActivity() {
             return
         }
 
-        btnSaveChanges.isEnabled = false
+        isSaving = true
+        updateSaveButtonState()
 
-        val updates = mapOf(
-            "fullName" to fullName,
-            "username" to username,
-            "age" to age,
-            "gender" to gender
-        )
+        NetworkManager.checkRealInternet { isOnline ->
+            if (isFinishing || isDestroyed) return@checkRealInternet
+            if (!isOnline) {
+                isSaving = false
+                updateSaveButtonState()
+                NetworkManager.showOfflineDialogForActivity(this)
+                return@checkRealInternet
+            }
 
-        db.collection("users").document(uid)
-            .update(updates)
-            .addOnSuccessListener {
-                UserSession.username = username
-                btnSaveChanges.isEnabled = true
-                Toast.makeText(this, "Profile updated!", Toast.LENGTH_SHORT).show()
-            }
-            .addOnFailureListener { e ->
-                btnSaveChanges.isEnabled = true
-                Toast.makeText(this, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
-            }
+            // Check other users for duplicate Full Name / Username
+            db.collection("users").get()
+                .addOnSuccessListener { snapshots ->
+                    var fullNameTaken = false
+                    var usernameTaken = false
+
+                    for (doc in snapshots.documents) {
+                        if (doc.id == uid) continue
+
+                        val existingFullName = doc.getString("fullName")
+                            ?.trim()
+                            ?.replace(Regex("\\s+"), " ")
+                        val existingUsername = doc.getString("username")?.trim()
+
+                        if (existingFullName.equals(fullName, ignoreCase = true)) {
+                            fullNameTaken = true
+                        }
+                        if (existingUsername.equals(username, ignoreCase = true)) {
+                            usernameTaken = true
+                        }
+                    }
+
+                    if (fullNameTaken || usernameTaken) {
+                        isSaving = false
+                        updateSaveButtonState()
+                        if (fullNameTaken) {
+                            etFullName.error = "This full name is already used by another account. Please re-enter."
+                        }
+                        if (usernameTaken) {
+                            etUsername.error = "This username is already taken. Please enter another."
+                        }
+                        if (fullNameTaken) {
+                            etFullName.requestFocus()
+                        } else {
+                            etUsername.requestFocus()
+                        }
+                        return@addOnSuccessListener
+                    }
+
+                    val updates = mapOf(
+                        "fullName" to fullName,
+                        "username" to username,
+                        "age" to age,
+                        "gender" to gender
+                    )
+
+                    db.collection("users").document(uid)
+                        .update(updates)
+                        .addOnSuccessListener {
+                            originalFullName = fullName
+                            originalUsername = username
+                            originalAge = age.toString()
+                            originalGender = gender
+                            UserSession.username = username
+
+                            isSaving = false
+                            updateSaveButtonState()
+                            Toast.makeText(this, "Profile updated!", Toast.LENGTH_SHORT).show()
+                        }
+                        .addOnFailureListener { e ->
+                            isSaving = false
+                            updateSaveButtonState()
+                            Toast.makeText(this, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                }
+                .addOnFailureListener { e ->
+                    isSaving = false
+                    updateSaveButtonState()
+                    Toast.makeText(this, "Could not verify profile details: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+        }
     }
 
     private fun setupGenderSpinner(spinner: Spinner) {
