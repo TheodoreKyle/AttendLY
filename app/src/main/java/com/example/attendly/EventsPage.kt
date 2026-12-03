@@ -22,6 +22,7 @@ import androidx.appcompat.widget.AppCompatButton
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import java.util.concurrent.Executors
 
 class EventsPage : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
@@ -56,6 +57,9 @@ class EventsPage : AppCompatActivity() {
     private var isOpeningModify: Boolean = false
     private var hasLoadedEvent: Boolean = false
 
+    private var lastBannerKey: String? = null
+    private val imageExecutor = Executors.newSingleThreadExecutor()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_events_page)
@@ -64,6 +68,8 @@ class EventsPage : AppCompatActivity() {
         db = FirebaseFirestore.getInstance()
 
         tvGreetings = findViewById(R.id.tvGreetings)
+        UserSession.username?.let { tvGreetings.text = "Hi, $it!" }
+
         ivEventBanner = findViewById(R.id.ivEventBanner)
         tvNoImagePlaceholder = findViewById(R.id.tvNoImagePlaceholder)
         tvEventTitle = findViewById(R.id.tvEventTitle)
@@ -132,6 +138,7 @@ class EventsPage : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         eventListener?.remove()
+        imageExecutor.shutdown()
     }
 
     private fun loadUsername() {
@@ -140,6 +147,7 @@ class EventsPage : AppCompatActivity() {
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
                     val username = document.getString("username") ?: "User"
+                    UserSession.username = username
                     tvGreetings.text = "Hi, $username!"
                 }
             }
@@ -149,6 +157,45 @@ class EventsPage : AppCompatActivity() {
         ivEventBanner.setImageDrawable(null)
         ivEventBanner.visibility = View.GONE
         tvNoImagePlaceholder.visibility = View.VISIBLE
+    }
+
+    private fun updateEventBanner(imageBase64: String, imageName: String) {
+        val bannerKey = if (imageBase64.isNotEmpty()) "b64:$imageBase64" else "res:$imageName"
+        if (bannerKey == lastBannerKey) return
+        lastBannerKey = bannerKey
+
+        if (imageBase64.isNotEmpty()) {
+            imageExecutor.execute {
+                val bitmap = try {
+                    val bytes = Base64.decode(imageBase64, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || lastBannerKey != bannerKey) return@runOnUiThread
+                    if (bitmap != null) {
+                        ivEventBanner.setImageBitmap(bitmap)
+                        ivEventBanner.visibility = View.VISIBLE
+                        tvNoImagePlaceholder.visibility = View.GONE
+                    } else {
+                        showNoImagePlaceholder()
+                    }
+                }
+            }
+        } else {
+            val resId = if (imageName.isNotEmpty()) {
+                resources.getIdentifier(imageName, "drawable", packageName)
+            } else 0
+
+            if (resId != 0) {
+                ivEventBanner.setImageResource(resId)
+                ivEventBanner.visibility = View.VISIBLE
+                tvNoImagePlaceholder.visibility = View.GONE
+            } else {
+                showNoImagePlaceholder()
+            }
+        }
     }
 
     private fun listenToEventDetails(id: String) {
@@ -174,6 +221,7 @@ class EventsPage : AppCompatActivity() {
                 val description = doc.getString("description").takeUnless { it.isNullOrEmpty() }
                     ?: "No description provided."
                 val imageName = doc.getString("imageName") ?: ""
+                val imageBase64 = doc.getString("imageBase64") ?: ""
                 val creatorId = doc.getString("creatorId") ?: ""
 
                 val joinedUsers = (doc.get("joinedUsers") as? List<*>)
@@ -193,34 +241,7 @@ class EventsPage : AppCompatActivity() {
                 tvCapacity.text = "$currentCount/$maxCapacity"
                 tvEventDescription.text = description
 
-                val imageBase64 = doc.getString("imageBase64") ?: ""
-                if (imageBase64.isNotEmpty()) {
-                    try {
-                        val bytes = Base64.decode(imageBase64, Base64.DEFAULT)
-                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        if (bitmap != null) {
-                            ivEventBanner.setImageBitmap(bitmap)
-                            ivEventBanner.visibility = View.VISIBLE
-                            tvNoImagePlaceholder.visibility = View.GONE
-                        } else {
-                            showNoImagePlaceholder()
-                        }
-                    } catch (e: Exception) {
-                        showNoImagePlaceholder()
-                    }
-                } else {
-                    val resId = if (imageName.isNotEmpty()) {
-                        resources.getIdentifier(imageName, "drawable", packageName)
-                    } else 0
-
-                    if (resId != 0) {
-                        ivEventBanner.setImageResource(resId)
-                        ivEventBanner.visibility = View.VISIBLE
-                        tvNoImagePlaceholder.visibility = View.GONE
-                    } else {
-                        showNoImagePlaceholder()
-                    }
-                }
+                updateEventBanner(imageBase64, imageName)
 
                 if (isCreator) {
                     flJoinContainer.visibility = View.GONE
