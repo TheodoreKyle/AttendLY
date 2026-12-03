@@ -259,13 +259,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="12dp"
         android:layout_marginBottom="18dp" >
 
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="62dp"
+            android:layout_marginTop="68dp"
             app:cardBackgroundColor="@android:color/transparent"
             app:cardCornerRadius="26dp"
             app:cardElevation="0dp" >
@@ -277,7 +277,7 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="14dp"
-                android:paddingTop="20dp"
+                android:paddingTop="24dp"
                 android:paddingBottom="12dp">
 
                 <androidx.appcompat.widget.AppCompatButton
