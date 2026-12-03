@@ -48,6 +48,8 @@ import kotlin.math.max
 
 class EventCreation : AppCompatActivity() {
 
+    private class CapacityTooLowException(val liveCount: Int) : Exception()
+
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
 
@@ -442,16 +444,39 @@ class EventCreation : AppCompatActivity() {
                         "imageBase64" to updatedImageBase64
                     )
 
-                    db.collection("events").document(id)
-                        .update(updates)
-                        .addOnSuccessListener {
-                            Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
-                            finish()
+                    val docRef = db.collection("events").document(id)
+                    db.runTransaction { transaction ->
+                        val snapshot = transaction.get(docRef)
+                        if (!snapshot.exists()) {
+                            throw IllegalStateException("Event no longer exists.")
                         }
-                        .addOnFailureListener {
-                            setSubmittingState(false)
-                            Toast.makeText(this, "Failed to save changes. Please try again.", Toast.LENGTH_SHORT).show()
+
+                        val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
+                            ?.filterIsInstance<String>()
+                            ?.size ?: 0
+
+                        if (capacity < liveJoinedCount) {
+                            throw CapacityTooLowException(liveJoinedCount)
                         }
+
+                        transaction.update(docRef, updates)
+                        null
+                    }.addOnSuccessListener {
+                        Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }.addOnFailureListener { e ->
+                        setSubmittingState(false)
+                        if (e is CapacityTooLowException) {
+                            existingJoinedCount = e.liveCount
+                            etCapacity.error =
+                                "Capacity cannot be less than current attendees (${e.liveCount})"
+                            etCapacity.requestFocus()
+                            svEventCreation.post { scrollToField(etCapacity) }
+                        } else {
+                            val message = e.message ?: "Failed to save changes. Please try again."
+                            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             }
         }
