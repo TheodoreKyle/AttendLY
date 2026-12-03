@@ -1,5 +1,6 @@
 package com.example.attendly
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -27,7 +28,16 @@ class EventAdapter(
     override fun onBindViewHolder(holder: EventViewHolder, position: Int) {
         val event = eventList[position]
         holder.tvEventName.text = event.name
-        holder.tvCapacity.text = "${event.joinedUsers.size}/${event.capacity}"
+
+        val isFull = event.capacity > 0 && event.joinedUsers.size >= event.capacity
+        if (isFull) {
+            holder.tvCapacity.text = "FULL"
+            holder.tvCapacity.setTextColor(Color.parseColor("#E35E60"))
+        } else {
+            holder.tvCapacity.text = "${event.joinedUsers.size}/${event.capacity}"
+            holder.tvCapacity.setTextColor(Color.parseColor("#C7C589"))
+        }
+
         holder.tvCategory.text = "Category: ${event.category}"
         holder.tvDateTime.text = "Date & Time: ${event.dateTime}"
 
