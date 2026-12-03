@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.DocumentSnapshot
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -44,6 +45,7 @@ class MainPage : AppCompatActivity() {
     private var eventsListener: ListenerRegistration? = null
     private var allEvents: List<Event> = emptyList()
     private var currentTab: String = "EVENTS"
+    private var hasCheckedBuiltInEvents: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,7 +107,6 @@ class MainPage : AppCompatActivity() {
         val initialTab = intent.getStringExtra("OPEN_TAB") ?: "EVENTS"
         selectTab(initialTab)
 
-        seedBuiltInEvents()
         listenForEvents()
     }
 
@@ -212,7 +213,7 @@ class MainPage : AppCompatActivity() {
             }
     }
 
-    private fun seedBuiltInEvents() {
+    private fun seedMissingBuiltInEvents(existingDocs: Map<String, DocumentSnapshot>) {
         // 1. CODM BR Tournament
         val codmDocRef = db.collection("events").document("codm_br_tournament")
         val codmDescription = """
@@ -223,47 +224,43 @@ class MainPage : AppCompatActivity() {
             There are no minimum rank requirements to join. Everyone is welcome to play. The Room Lobby Code will be sent to the email address registered in this app.
         """.trimIndent()
 
-        codmDocRef.get().addOnSuccessListener { document ->
-            if (!document.exists()) {
-                val codmEvent = hashMapOf(
-                    "name" to "CODM BR Tournament",
-                    "category" to "Gaming",
-                    "dateTime" to "Dec. 18, 2026 | 5PM - 9PM",
-                    "location" to "Online / Garena CODM Lobby",
-                    "description" to codmDescription,
-                    "capacity" to 100,
-                    "joinedUsers" to emptyList<String>(),
-                    "creatorId" to "system",
-                    "imageName" to "codm_br"
-                )
-                codmDocRef.set(codmEvent)
-            } else {
-                val currentDesc = document.getString("description")
-                val oldPlaceholder = "Prepare for the biggest CODM Battle Royale Tournament! Drop in, survive, and claim the victory."
-
-                if (currentDesc.isNullOrEmpty() || currentDesc == oldPlaceholder) {
-                    codmDocRef.update("description", codmDescription)
-                }
+        val existingCodm = existingDocs["codm_br_tournament"]
+        if (existingCodm == null) {
+            val codmEvent = hashMapOf(
+                "name" to "CODM BR Tournament",
+                "category" to "Gaming",
+                "dateTime" to "Dec. 18, 2026 | 5PM - 9PM",
+                "location" to "Online / Garena CODM Lobby",
+                "description" to codmDescription,
+                "capacity" to 100,
+                "joinedUsers" to emptyList<String>(),
+                "creatorId" to "system",
+                "imageName" to "codm_br"
+            )
+            codmDocRef.set(codmEvent)
+        } else {
+            val currentDesc = existingCodm.getString("description")
+            val oldPlaceholder =
+                "Prepare for the biggest CODM Battle Royale Tournament! Drop in, survive, and claim the victory."
+            if (currentDesc.isNullOrEmpty() || currentDesc == oldPlaceholder) {
+                codmDocRef.update("description", codmDescription)
             }
         }
 
         // 2. REV Quezon City Half-Marathon
-        val marathonDocRef = db.collection("events").document("rev_qc_half_marathon")
-        marathonDocRef.get().addOnSuccessListener { document ->
-            if (!document.exists()) {
-                val marathonEvent = hashMapOf(
-                    "name" to "REV Quezon City Half-Marathon",
-                    "category" to "Marathon",
-                    "dateTime" to "Jan. 7, 2027 | 3AM - 8AM",
-                    "location" to "Diliman, Quezon City",
-                    "description" to "A competitive road-running event featuring a 21.0975-kilometer half-marathon course.",
-                    "capacity" to 200,
-                    "joinedUsers" to emptyList<String>(),
-                    "creatorId" to "system",
-                    "imageName" to "marathon"
-                )
-                marathonDocRef.set(marathonEvent)
-            }
+        if (!existingDocs.containsKey("rev_qc_half_marathon")) {
+            val marathonEvent = hashMapOf(
+                "name" to "REV Quezon City Half-Marathon",
+                "category" to "Marathon",
+                "dateTime" to "Jan. 7, 2027 | 3AM - 8AM",
+                "location" to "Diliman, Quezon City",
+                "description" to "A competitive road-running event featuring a 21.0975-kilometer half-marathon course.",
+                "capacity" to 200,
+                "joinedUsers" to emptyList<String>(),
+                "creatorId" to "system",
+                "imageName" to "marathon"
+            )
+            db.collection("events").document("rev_qc_half_marathon").set(marathonEvent)
         }
     }
 
@@ -278,6 +275,11 @@ class MainPage : AppCompatActivity() {
                 return@addSnapshotListener
             }
             if (snapshots == null) return@addSnapshotListener
+
+            if (!hasCheckedBuiltInEvents && !snapshots.metadata.isFromCache) {
+                hasCheckedBuiltInEvents = true
+                seedMissingBuiltInEvents(snapshots.documents.associateBy { it.id })
+            }
 
             val events = snapshots.documents.map { doc ->
                 val joined = (doc.get("joinedUsers") as? List<*>)
