@@ -122,28 +122,31 @@ class EventCreation : AppCompatActivity() {
     }
 
     private val imagePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            val mimeType = contentResolver.getType(uri)
-            if (mimeType != null && allowedMimeTypes.contains(mimeType.lowercase(Locale.US))) {
-                imageExecutor.execute {
-                    val bitmap = decodeSampledBitmap(uri, maxDimension = 1600)
-                    runOnUiThread {
-                        if (isFinishing || isDestroyed) return@runOnUiThread
-                        if (bitmap != null) {
-                            showImageCropDialog(bitmap)
-                        } else {
-                            Toast.makeText(this, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val uri = result.data?.data
+            if (uri != null) {
+                val mimeType = contentResolver.getType(uri)
+                if (mimeType == null || allowedMimeTypes.contains(mimeType.lowercase(Locale.US))) {
+                    imageExecutor.execute {
+                        val bitmap = decodeSampledBitmap(uri, maxDimension = 1600)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (bitmap != null) {
+                                showImageCropDialog(bitmap)
+                            } else {
+                                Toast.makeText(this, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Invalid file. Please select a JPG, PNG, WEBP, or HEIF image.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
-            } else {
-                Toast.makeText(
-                    this,
-                    "Invalid file. Please select a JPG, PNG, WEBP, or HEIF image.",
-                    Toast.LENGTH_LONG
-                ).show()
             }
         }
     }
@@ -204,9 +207,15 @@ class EventCreation : AppCompatActivity() {
 
         cvUploadImage.setOnClickListener {
             if (!isSubmitting) {
-                imagePickerLauncher.launch(
-                    arrayOf("image/jpeg", "image/png", "image/webp", "image/heif", "image/heic")
-                )
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    putExtra(
+                        Intent.EXTRA_MIME_TYPES,
+                        arrayOf("image/jpeg", "image/png", "image/webp", "image/heif", "image/heic")
+                    )
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                imagePickerLauncher.launch(Intent.createChooser(intent, "Select Event Image"))
             }
         }
 
