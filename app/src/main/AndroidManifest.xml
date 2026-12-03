@@ -46,12 +46,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".SuccessfulLogin"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".EventCreation"
             android:exported="false"
             android:screenOrientation="portrait"
