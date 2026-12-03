@@ -28,6 +28,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatButton
 import androidx.cardview.widget.CardView
@@ -204,6 +205,20 @@ class EventCreation : AppCompatActivity() {
         cvBackButton.setOnClickListener {
             if (!isSubmitting) finish()
         }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isSubmitting) {
+                    Toast.makeText(
+                        this@EventCreation,
+                        "Please wait while saving...",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    finish()
+                }
+            }
+        })
 
         cvUploadImage.setOnClickListener {
             if (!isSubmitting) {
