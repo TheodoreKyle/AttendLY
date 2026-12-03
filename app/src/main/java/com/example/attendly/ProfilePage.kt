@@ -44,6 +44,9 @@ class ProfilePage : AppCompatActivity() {
         tvAccount = findViewById(R.id.tvProfileAccount)
         btnSaveChanges = findViewById(R.id.btnSaveChanges)
 
+        // Pre-fill cached username immediately if available
+        UserSession.username?.let { etUsername.setText(it) }
+
         val btnLogout = findViewById<Button>(R.id.btnLogout)
         val btnBack = findViewById<Button>(R.id.btnBack)
 
@@ -70,7 +73,12 @@ class ProfilePage : AppCompatActivity() {
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
                     etFullName.setText(document.getString("fullName") ?: "")
-                    etUsername.setText(document.getString("username") ?: "")
+
+                    val username = document.getString("username") ?: ""
+                    etUsername.setText(username)
+                    if (username.isNotEmpty()) {
+                        UserSession.username = username
+                    }
 
                     val age = document.getLong("age")
                     etAge.setText(age?.toString() ?: "")
@@ -141,6 +149,7 @@ class ProfilePage : AppCompatActivity() {
         db.collection("users").document(uid)
             .update(updates)
             .addOnSuccessListener {
+                UserSession.username = username
                 btnSaveChanges.isEnabled = true
                 Toast.makeText(this, "Profile updated!", Toast.LENGTH_SHORT).show()
             }
@@ -200,6 +209,7 @@ class ProfilePage : AppCompatActivity() {
 
         btnConfirmLogout.setOnClickListener {
             auth.signOut()
+            UserSession.username = null
             dialog.dismiss()
             val intent = Intent(this, MainActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

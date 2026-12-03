@@ -52,6 +52,7 @@ class MainPage : AppCompatActivity() {
         db = FirebaseFirestore.getInstance()
 
         tvGreetings = findViewById(R.id.tvGreetings)
+        UserSession.username?.let { tvGreetings.text = "Hi, $it!" }
         loEvents = findViewById(R.id.loEvents)
         loCreated = findViewById(R.id.loCreated)
         loJoined = findViewById(R.id.loJoined)
@@ -195,6 +196,7 @@ class MainPage : AppCompatActivity() {
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
                     val username = document.getString("username") ?: "User"
+                    UserSession.username = username
                     tvGreetings.text = "Hi, $username!"
                 }
             }
