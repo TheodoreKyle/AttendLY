@@ -50,6 +50,7 @@ class EventsPage : AppCompatActivity() {
     private var eventListener: ListenerRegistration? = null
     private var isUserJoined: Boolean = false
     private var isCreator: Boolean = false
+    private var isEventEnded: Boolean = false
     private var currentCount: Int = 0
     private var maxCapacity: Int = 0
     private var isUpdatingJoin: Boolean = false
@@ -118,7 +119,7 @@ class EventsPage : AppCompatActivity() {
         }
 
         btnModifyEvent.setOnClickListener {
-            if (!isDeletingEvent && !isOpeningModify && isCreator && !eventId.isNullOrEmpty()) {
+            if (!isDeletingEvent && !isOpeningModify && isCreator && !isEventEnded && !eventId.isNullOrEmpty()) {
                 isOpeningModify = true
                 btnModifyEvent.isEnabled = false
                 val intent = Intent(this, EventCreation::class.java)
@@ -254,6 +255,7 @@ class EventsPage : AppCompatActivity() {
                 maxCapacity = doc.getLong("capacity")?.toInt() ?: 0
                 isUserJoined = currentUid != null && joinedUsers.contains(currentUid)
                 isCreator = currentUid != null && creatorId == currentUid
+                isEventEnded = EventDateUtils.isEventEnded(dateTime)
                 hasLoadedEvent = true
 
                 tvEventTitle.text = name
@@ -268,6 +270,8 @@ class EventsPage : AppCompatActivity() {
                 if (isCreator) {
                     flJoinContainer.visibility = View.GONE
                     llCreatorActions.visibility = View.VISIBLE
+                    btnModifyEvent.visibility = if (isEventEnded) View.GONE else View.VISIBLE
+                    btnDeleteEvent.visibility = View.VISIBLE
                 } else {
                     llCreatorActions.visibility = View.GONE
                     flJoinContainer.visibility = View.VISIBLE
@@ -366,6 +370,13 @@ class EventsPage : AppCompatActivity() {
 
     private fun updateJoinButtonState() {
         when {
+            isEventEnded -> {
+                btnJoin.text = "Ended"
+                btnJoin.setBackgroundResource(R.drawable.description_box)
+                btnJoin.setTextColor(Color.parseColor("#7A94A3"))
+                btnJoin.isEnabled = false
+                btnJoin.alpha = 0.7f
+            }
             isUserJoined -> {
                 btnJoin.text = "Leave"
                 btnJoin.setBackgroundResource(R.drawable.btn_leave_bg)
@@ -391,7 +402,7 @@ class EventsPage : AppCompatActivity() {
     }
 
     private fun toggleJoinEvent() {
-        if (isUpdatingJoin || !hasLoadedEvent || isCreator) return
+        if (isUpdatingJoin || !hasLoadedEvent || isCreator || isEventEnded) return
 
         val uid = auth.currentUser?.uid ?: return
         val id = eventId ?: return
@@ -405,6 +416,11 @@ class EventsPage : AppCompatActivity() {
             val snapshot = transaction.get(docRef)
             if (!snapshot.exists()) {
                 throw IllegalStateException("Event no longer exists")
+            }
+
+            val liveDateTime = snapshot.getString("dateTime") ?: ""
+            if (EventDateUtils.isEventEnded(liveDateTime)) {
+                throw IllegalStateException("This event has already ended")
             }
 
             val joinedUsers = (snapshot.get("joinedUsers") as? List<*>)

@@ -29,13 +29,22 @@ class EventAdapter(
         val event = eventList[position]
         holder.tvEventName.text = event.name
 
+        val isEnded = EventDateUtils.isEventEnded(event.dateTime)
         val isFull = event.capacity > 0 && event.joinedUsers.size >= event.capacity
-        if (isFull) {
-            holder.tvCapacity.text = "FULL"
-            holder.tvCapacity.setTextColor(Color.parseColor("#E35E60"))
-        } else {
-            holder.tvCapacity.text = "${event.joinedUsers.size}/${event.capacity}"
-            holder.tvCapacity.setTextColor(Color.parseColor("#C7C589"))
+
+        when {
+            isEnded -> {
+                holder.tvCapacity.text = "ENDED"
+                holder.tvCapacity.setTextColor(Color.parseColor("#7A94A3"))
+            }
+            isFull -> {
+                holder.tvCapacity.text = "FULL"
+                holder.tvCapacity.setTextColor(Color.parseColor("#E35E60"))
+            }
+            else -> {
+                holder.tvCapacity.text = "${event.joinedUsers.size}/${event.capacity}"
+                holder.tvCapacity.setTextColor(Color.parseColor("#C7C589"))
+            }
         }
 
         holder.tvCategory.text = "Category: ${event.category}"

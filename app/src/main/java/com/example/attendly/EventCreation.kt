@@ -309,6 +309,14 @@ class EventCreation : AppCompatActivity() {
                 etEventName.setText(doc.getString("name") ?: "")
                 etCategory.setText(doc.getString("category") ?: "")
                 etDateTime.setText(doc.getString("dateTime") ?: "")
+
+                val loadedDateTime = doc.getString("dateTime") ?: ""
+                if (EventDateUtils.isEventEnded(loadedDateTime)) {
+                    Toast.makeText(this, "Ended events cannot be modified.", Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@addOnSuccessListener
+                }
+
                 etLocation.setText(doc.getString("location") ?: "")
                 etCapacity.setText((doc.getLong("capacity")?.toInt() ?: 1).toString())
                 etDescription.setText(doc.getString("description") ?: "")
@@ -493,6 +501,11 @@ class EventCreation : AppCompatActivity() {
                         val snapshot = transaction.get(docRef)
                         if (!snapshot.exists()) {
                             throw IllegalStateException("Event no longer exists.")
+                        }
+
+                        val liveDateTime = snapshot.getString("dateTime") ?: ""
+                        if (EventDateUtils.isEventEnded(liveDateTime)) {
+                            throw IllegalStateException("This event has already ended and can no longer be modified.")
                         }
 
                         val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
@@ -855,12 +868,24 @@ class EventCreation : AppCompatActivity() {
     private fun validateAllFields(): Boolean {
         val validName = validateEventName()
         val validCategory = validateCategory()
-        val validDateTime = if (etDateTime.text.toString().trim().isEmpty()) {
-            etDateTime.error = "Please select a date and time"
-            false
-        } else {
-            etDateTime.error = null
-            true
+        val dateTimeText = etDateTime.text.toString().trim()
+        val validDateTime = when {
+            dateTimeText.isEmpty() -> {
+                etDateTime.error = "Please select a date and time"
+                false
+            }
+            EventDateUtils.isEventEnded(dateTimeText) -> {
+                etDateTime.error = "This event date and time has already ended"
+                false
+            }
+            EventDateUtils.isStartInPast(dateTimeText) -> {
+                etDateTime.error = "Event start time must be in the future"
+                false
+            }
+            else -> {
+                etDateTime.error = null
+                true
+            }
         }
         val validLocation = validateLocation()
         val validCapacity = validateCapacity()
