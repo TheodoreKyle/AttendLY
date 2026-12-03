@@ -388,6 +388,16 @@ class EventCreation : AppCompatActivity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
 
+                    if (imageBase64 == null) {
+                        setSubmittingState(false)
+                        Toast.makeText(
+                            this,
+                            "Failed to process the selected image. Please re-select or remove it.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@runOnUiThread
+                    }
+
                     val eventData = hashMapOf(
                         "name" to name,
                         "category" to category,
@@ -458,6 +468,16 @@ class EventCreation : AppCompatActivity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
 
+                    if (updatedImageBase64 == null) {
+                        setSubmittingState(false)
+                        Toast.makeText(
+                            this,
+                            "Failed to process the selected image. Please re-select or remove it.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@runOnUiThread
+                    }
+
                     val updates = mapOf(
                         "name" to name,
                         "category" to category,
@@ -513,14 +533,15 @@ class EventCreation : AppCompatActivity() {
         svEventCreation.post { scrollToField(firstInvalid) }
     }
 
-    private fun encodeImageToBase64(uri: Uri): String {
+    private fun encodeImageToBase64(uri: Uri): String? {
         return try {
-            val bitmap = decodeSampledBitmap(uri, maxDimension = 800) ?: return ""
+            val bitmap = decodeSampledBitmap(uri, maxDimension = 800) ?: return null
             val outputStream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
+            val compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
+            if (!compressed) return null
             Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
         } catch (e: Exception) {
-            ""
+            null
         }
     }
 
