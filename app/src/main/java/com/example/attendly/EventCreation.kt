@@ -316,7 +316,7 @@ class EventCreation : AppCompatActivity() {
                 etDateTime.setText(doc.getString("dateTime") ?: "")
 
                 val loadedDateTime = doc.getString("dateTime") ?: ""
-                if (EventDateUtils.isEventEnded(loadedDateTime) && !UserSession.isAdmin) {
+                if (EventDateUtils.isEventEnded(loadedDateTime)) {
                     Toast.makeText(this, "Ended events cannot be modified.", Toast.LENGTH_SHORT).show()
                     finish()
                     return@addOnSuccessListener
@@ -602,7 +602,7 @@ class EventCreation : AppCompatActivity() {
                             }
 
                             val liveDateTime = snapshot.getString("dateTime") ?: ""
-                            if (EventDateUtils.isEventEnded(liveDateTime) && !UserSession.isAdmin) {
+                            if (EventDateUtils.isEventEnded(liveDateTime)) {
                                 throw IllegalStateException("This event has already ended and can no longer be modified.")
                             }
 
@@ -1032,11 +1032,11 @@ class EventCreation : AppCompatActivity() {
                 etDateTime.error = "Please select a date and time"
                 false
             }
-            !isAdminEditing && EventDateUtils.isEventEnded(dateTimeText) -> {
+            EventDateUtils.isEventEnded(dateTimeText) -> {
                 etDateTime.error = "This event date and time has already ended"
                 false
             }
-            !isAdminEditing && EventDateUtils.isStartInPast(dateTimeText) -> {
+            EventDateUtils.isStartInPast(dateTimeText) -> {
                 etDateTime.error = "Event start time must be in the future"
                 false
             }

@@ -141,7 +141,7 @@ class EventsPage : AppCompatActivity() {
         }
 
         btnModifyEvent.setOnClickListener {
-            val canModify = UserSession.isAdmin || (isCreator && !isEventEnded)
+            val canModify = (UserSession.isAdmin || isCreator) && !isEventEnded
             if (!isDeletingEvent && !isOpeningModify && canModify && !eventId.isNullOrEmpty()) {
                 isOpeningModify = true
                 btnModifyEvent.isEnabled = false
@@ -299,7 +299,7 @@ class EventsPage : AppCompatActivity() {
 
                 if (canManageEvent) {
                     llCreatorActions.visibility = View.VISIBLE
-                    btnModifyEvent.visibility = if (!isEventEnded || isAdmin) View.VISIBLE else View.GONE
+                    btnModifyEvent.visibility = if (isEventEnded) View.GONE else View.VISIBLE
                     btnDeleteEvent.visibility = View.VISIBLE
                     tvViewAttendees.visibility = View.VISIBLE
                 } else {
