@@ -144,17 +144,32 @@
 
     </FrameLayout>
 
-
-    <Button
-        android:id="@+id/btnSubmit"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/submit"
+        android:layout_height="wrap_content">
 
-        android:backgroundTint="#56819BA6"
-        android:fontFamily="@font/jersey10"
-        android:textColor="#FFFFFF"
-        android:textSize="40sp" />
+        <Button
+            android:id="@+id/btnSubmit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="#56819BA6"
+            android:fontFamily="@font/jersey10"
+            android:text="@string/submit"
+            android:textColor="#FFFFFF"
+            android:textSize="40sp" />
+
+        <ProgressBar
+            android:id="@+id/pbLoginLoading"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:elevation="6dp"
+            android:indeterminate="true"
+            android:indeterminateTint="#FFFFFF"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

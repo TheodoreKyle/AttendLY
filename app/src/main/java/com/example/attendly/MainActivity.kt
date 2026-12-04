@@ -5,9 +5,11 @@ import android.os.Bundle
 import android.text.method.HideReturnsTransformationMethod
 import android.text.method.PasswordTransformationMethod
 import android.util.Patterns
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -17,6 +19,11 @@ import com.google.firebase.firestore.FirebaseFirestore
 class MainActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
+    private lateinit var btnSubmit: Button
+    private lateinit var pbLoginLoading: ProgressBar
+    private lateinit var tvNoAccount: TextView
+
+    private var isLoggingIn: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,16 +40,21 @@ class MainActivity : AppCompatActivity() {
         val etLoginEmail = findViewById<EditText>(R.id.etLoginEmail)
         val etLoginPassword = findViewById<EditText>(R.id.etLoginPassword)
         val btnToggleLoginPassword = findViewById<ImageButton>(R.id.btnToggleLoginPassword)
-        val tvNoAccount = findViewById<TextView>(R.id.tvNoAccount)
-        val btnSubmit = findViewById<Button>(R.id.btnSubmit)
+        tvNoAccount = findViewById(R.id.tvNoAccount)
+        btnSubmit = findViewById(R.id.btnSubmit)
+        pbLoginLoading = findViewById(R.id.pbLoginLoading)
 
         setupPasswordToggle(etLoginPassword, btnToggleLoginPassword)
 
         tvNoAccount.setOnClickListener {
-            startActivity(Intent(this, RegisterAccount::class.java))
+            if (!isLoggingIn) {
+                startActivity(Intent(this, RegisterAccount::class.java))
+            }
         }
 
         btnSubmit.setOnClickListener {
+            if (isLoggingIn) return@setOnClickListener
+
             val email = etLoginEmail.text.toString().trim()
             val password = etLoginPassword.text.toString()
 
@@ -58,12 +70,12 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            btnSubmit.isEnabled = false
+            setLoginLoading(true)
 
             NetworkManager.checkRealInternet { isOnline ->
                 if (isFinishing || isDestroyed) return@checkRealInternet
                 if (!isOnline) {
-                    btnSubmit.isEnabled = true
+                    setLoginLoading(false)
                     NetworkManager.showOfflineDialogForActivity(this)
                     return@checkRealInternet
                 }
@@ -90,7 +102,7 @@ class MainActivity : AppCompatActivity() {
                                 goToMainPage()
                             }
                         } else {
-                            btnSubmit.isEnabled = true
+                            setLoginLoading(false)
                             Toast.makeText(
                                 this,
                                 "Login failed: ${task.exception?.message}",
@@ -100,6 +112,16 @@ class MainActivity : AppCompatActivity() {
                     }
             }
         }
+    }
+
+    private fun setLoginLoading(loading: Boolean) {
+        isLoggingIn = loading
+        btnSubmit.isEnabled = !loading
+        btnSubmit.isClickable = !loading
+        btnSubmit.text = if (loading) "" else getString(R.string.submit)
+        btnSubmit.alpha = if (loading) 0.85f else 1f
+        pbLoginLoading.visibility = if (loading) View.VISIBLE else View.GONE
+        tvNoAccount.isEnabled = !loading
     }
 
     private fun setupPasswordToggle(editText: EditText, toggleButton: ImageButton) {
