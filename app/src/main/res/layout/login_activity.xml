@@ -1,211 +1,207 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/svLogin"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg"
-    android:gravity="top|center_horizontal"
-    android:orientation="vertical"
-    android:paddingHorizontal="10dp"
-    android:paddingTop="135dp"
-    android:paddingBottom="10dp"
-    >
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center">
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardCornerRadius="12dp"
-            android:layout_marginTop="55dp"
-            app:cardElevation="6dp"
-            app:cardUseCompatPadding="true"
-            tools:layout_editor_absoluteX="16dp"
-            tools:layout_editor_absoluteY="121dp">
-
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="#1E1E1E"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="center"
-                    android:layout_marginTop="40dp"
-                    android:fontFamily="@font/jersey10"
-                    android:text="@string/login"
-                    android:textColor="#FFFFFF"
-                    android:textSize="48sp">
-
-                </TextView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:fontFamily="@font/jersey10"
-                    android:text="@string/email"
-                    android:textColor="#819BA6"
-                    android:textSize="28sp">
-
-                </TextView>
-
-                <EditText
-                    android:id="@+id/etLoginEmail"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/edittext_box"
-                    android:fontFamily="@font/jersey10"
-                    android:hint="Enter Email"
-                    android:inputType="textEmailAddress"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#4A6B7C"
-                    android:textSize="22sp">
-
-                </EditText>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:fontFamily="@font/jersey10"
-                    android:text="@string/password"
-                    android:textColor="#819BA6"
-                    android:textSize="28sp">
-
-                </TextView>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:background="@drawable/edittext_box"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="14dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="4dp">
-
-                    <EditText
-                        android:id="@+id/etLoginPassword"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@android:color/transparent"
-                        android:fontFamily="@font/jersey10"
-                        android:hint="Enter Password"
-                        android:inputType="textPassword"
-                        android:paddingTop="6dp"
-                        android:paddingEnd="6dp"
-                        android:paddingBottom="6dp"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#4A6B7C"
-                        android:textSize="22sp" />
-
-                    <ImageButton
-                        android:id="@+id/btnToggleLoginPassword"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@android:color/transparent"
-                        android:contentDescription="Toggle password visibility"
-                        android:padding="6dp"
-                        android:scaleType="centerInside"
-                        app:srcCompat="@drawable/ic_eye_closed" />
-
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvNoAccount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:layout_marginTop="45dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:fontFamily="@font/jersey10"
-                    android:text="@string/don_t_have_an_account"
-                    android:textColor="#0076A8"
-                    android:textSize="20sp" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <ImageView
-            android:id="@+id/imageView"
-            android:layout_width="124dp"
-            android:layout_height="130dp"
-            android:layout_gravity="top|center_horizontal"
-            android:elevation="10dp"
-            app:srcCompat="@drawable/attendly" />
-
-    </FrameLayout>
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <Button
-            android:id="@+id/btnSubmit"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:backgroundTint="#56819BA6"
-            android:fontFamily="@font/jersey10"
-            android:text="@string/submit"
-            android:textColor="#FFFFFF"
-            android:textSize="40sp" />
-
-        <ProgressBar
-            android:id="@+id/pbLoginLoading"
-            style="?android:attr/progressBarStyleSmall"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:elevation="6dp"
-            android:indeterminate="true"
-            android:indeterminateTint="#FFFFFF"
-            android:visibility="gone" />
-
-    </FrameLayout>
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingTop="48dp"
+        android:paddingBottom="24dp">
 
-        <ImageView
-            android:id="@+id/ivBottomMascot"
-            android:layout_width="160dp"
-            android:layout_height="160dp"
-            android:rotation="-15"
-            android:scaleType="fitCenter"
-            app:srcCompat="@drawable/attendly_heart" />
-
-        <TextView
-            android:id="@+id/tvWelcome"
-            android:layout_width="0dp"
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:fontFamily="@font/jersey10"
-            android:includeFontPadding="false"
-            android:text="Hi, Welcome to\nAttendLY!"
-            android:textColor="#B0BEC5"
-            android:textSize="28sp" />
+            android:layout_gravity="center">
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="55dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="6dp"
+                app:cardUseCompatPadding="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#1E1E1E"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="40dp"
+                        android:fontFamily="@font/jersey10"
+                        android:text="@string/login"
+                        android:textColor="#FFFFFF"
+                        android:textSize="48sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/jersey10"
+                        android:text="@string/email"
+                        android:textColor="#819BA6"
+                        android:textSize="28sp" />
+
+                    <EditText
+                        android:id="@+id/etLoginEmail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/edittext_box"
+                        android:fontFamily="@font/jersey10"
+                        android:hint="Enter Email"
+                        android:inputType="textEmailAddress"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#4A6B7C"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/jersey10"
+                        android:text="@string/password"
+                        android:textColor="#819BA6"
+                        android:textSize="28sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/edittext_box"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="4dp">
+
+                        <EditText
+                            android:id="@+id/etLoginPassword"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@android:color/transparent"
+                            android:fontFamily="@font/jersey10"
+                            android:hint="Enter Password"
+                            android:inputType="textPassword"
+                            android:paddingTop="6dp"
+                            android:paddingEnd="6dp"
+                            android:paddingBottom="6dp"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#4A6B7C"
+                            android:textSize="22sp" />
+
+                        <ImageButton
+                            android:id="@+id/btnToggleLoginPassword"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:background="@android:color/transparent"
+                            android:contentDescription="Toggle password visibility"
+                            android:padding="6dp"
+                            android:scaleType="centerInside"
+                            app:srcCompat="@drawable/ic_eye_closed" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvNoAccount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/jersey10"
+                        android:text="@string/don_t_have_an_account"
+                        android:textColor="#0076A8"
+                        android:textSize="20sp" />
+
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <ImageView
+                android:id="@+id/imageView"
+                android:layout_width="124dp"
+                android:layout_height="130dp"
+                android:layout_gravity="top|center_horizontal"
+                android:elevation="10dp"
+                app:srcCompat="@drawable/attendly" />
+
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
+
+            <Button
+                android:id="@+id/btnSubmit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:backgroundTint="#56819BA6"
+                android:fontFamily="@font/jersey10"
+                android:text="@string/submit"
+                android:textColor="#FFFFFF"
+                android:textSize="40sp" />
+
+            <ProgressBar
+                android:id="@+id/pbLoginLoading"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:elevation="6dp"
+                android:indeterminate="true"
+                android:indeterminateTint="#FFFFFF"
+                android:visibility="gone" />
+
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <ImageView
+                android:id="@+id/ivBottomMascot"
+                android:layout_width="140dp"
+                android:layout_height="140dp"
+                android:rotation="-15"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/attendly_heart" />
+
+            <TextView
+                android:id="@+id/tvWelcome"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/jersey10"
+                android:includeFontPadding="false"
+                android:text="Hi, Welcome to\nAttendLY!"
+                android:textColor="#B0BEC5"
+                android:textSize="28sp" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
-
-</LinearLayout>
-
+</ScrollView>
