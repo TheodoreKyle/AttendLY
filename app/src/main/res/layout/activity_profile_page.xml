@@ -124,10 +124,11 @@
                             android:textSize="24sp" />
                     </LinearLayout>
 
-                    <!-- Age -->
+                    <!-- Date of Birth & Dynamic Age -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -135,25 +136,40 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/jersey10"
-                            android:text="Age: "
+                            android:text="Date of Birth: "
                             android:textColor="#FFFFFF"
-                            android:textSize="26sp" />
+                            android:textSize="24sp" />
 
                         <EditText
-                            android:id="@+id/etProfileAge"
+                            android:id="@+id/etProfileDob"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:backgroundTint="#4A6B7C"
+                            android:clickable="true"
+                            android:cursorVisible="false"
+                            android:focusable="false"
+                            android:focusableInTouchMode="false"
                             android:fontFamily="@font/jersey10"
-                            android:hint="Enter age"
-                            android:inputType="number"
-                            android:maxLength="3"
+                            android:hint="Select date"
                             android:textColor="#FFFFFF"
                             android:textColorHint="#4A6B7C"
-                            android:textSize="24sp" />
-                    </LinearLayout>
+                            android:textSize="20sp" />
 
+                        <TextView
+                            android:id="@+id/tvProfileAge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/description_box"
+                            android:fontFamily="@font/jersey10"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="Age: --"
+                            android:textColor="#C7C589"
+                            android:textSize="18sp" />
+                    </LinearLayout>
                     <!-- Gender -->
                     <LinearLayout
                         android:layout_width="match_parent"

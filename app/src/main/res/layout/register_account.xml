@@ -94,29 +94,55 @@
                         android:textColorHint="#4A6B7C"
                         android:textSize="22sp" />
 
-                    <!-- Age -->
+                    <!-- Date of Birth -->
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/jersey10"
-                        android:text="Age:"
+                        android:text="Date of Birth:"
                         android:textColor="#FFFFFF"
                         android:textSize="28sp" />
 
-                    <EditText
-                        android:id="@+id/etAge"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:layout_marginBottom="12dp"
-                        android:background="@drawable/edittext_box"
-                        android:fontFamily="@font/jersey10"
-                        android:hint="Enter age"
-                        android:inputType="number"
-                        android:maxLength="3"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#4A6B7C"
-                        android:textSize="22sp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etDob"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@drawable/edittext_box"
+                            android:clickable="true"
+                            android:cursorVisible="false"
+                            android:focusable="false"
+                            android:focusableInTouchMode="false"
+                            android:fontFamily="@font/jersey10"
+                            android:hint="Select date of birth"
+                            android:padding="10dp"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#4A6B7C"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            android:id="@+id/tvCalculatedAge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/description_box"
+                            android:fontFamily="@font/jersey10"
+                            android:gravity="center"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="10dp"
+                            android:text="Age: --"
+                            android:textColor="#C7C589"
+                            android:textSize="20sp" />
+
+                    </LinearLayout>
 
                     <!-- Gender -->
                     <TextView

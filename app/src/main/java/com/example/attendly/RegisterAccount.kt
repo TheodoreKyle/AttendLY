@@ -1,5 +1,6 @@
 package com.example.attendly
 
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.Calendar
 
 class RegisterAccount : AppCompatActivity() {
 
@@ -31,7 +33,8 @@ class RegisterAccount : AppCompatActivity() {
 
         val etFullName = findViewById<EditText>(R.id.etFullName)
         val etUsername = findViewById<EditText>(R.id.etUsername)
-        val etAge = findViewById<EditText>(R.id.etAge)
+        val etDob = findViewById<EditText>(R.id.etDob)
+        val tvCalculatedAge = findViewById<TextView>(R.id.tvCalculatedAge)
         val spGender = findViewById<Spinner>(R.id.spGender)
         val etEmail = findViewById<EditText>(R.id.etEmail)
         val etPassword = findViewById<EditText>(R.id.etPassword)
@@ -39,6 +42,10 @@ class RegisterAccount : AppCompatActivity() {
         val btnLogin = findViewById<TextView>(R.id.btnLogin)
 
         setupGenderSpinner(spGender)
+
+        etDob.setOnClickListener {
+            showDobPicker(etDob, tvCalculatedAge)
+        }
 
         btnLogin.setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java))
@@ -48,7 +55,7 @@ class RegisterAccount : AppCompatActivity() {
         btnCreate.setOnClickListener {
             val fullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
             val username = etUsername.text.toString().trim()
-            val ageText = etAge.text.toString().trim()
+            val dob = etDob.text.toString().trim()
             val gender = spGender.selectedItem.toString()
             val email = etEmail.text.toString().trim()
             val password = etPassword.text.toString()
@@ -69,11 +76,11 @@ class RegisterAccount : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // 3. Age validation (positive integer only)
-            val age = ageText.toIntOrNull()
-            if (age == null || age <= 0 || age > 120) {
-                etAge.error = "Please enter a valid positive age"
-                etAge.requestFocus()
+            // 3. Date of Birth validation (must produce valid age 1..120)
+            val age = DateOfBirthUtils.calculateAge(dob)
+            if (dob.isEmpty() || age == null || !DateOfBirthUtils.isValidDob(dob)) {
+                etDob.error = "Please select a valid date of birth"
+                Toast.makeText(this, "Please select a valid date of birth", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -97,7 +104,6 @@ class RegisterAccount : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Disable button to prevent duplicate submissions
             btnCreate.isEnabled = false
 
             // 7. Verify internet and check for duplicate Full Name / Username before creating Auth account
@@ -154,6 +160,7 @@ class RegisterAccount : AppCompatActivity() {
                                         val userData = hashMapOf(
                                             "fullName" to fullName,
                                             "username" to username,
+                                            "dateOfBirth" to dob,
                                             "age" to age,
                                             "gender" to gender,
                                             "email" to email,
@@ -172,7 +179,6 @@ class RegisterAccount : AppCompatActivity() {
                                                 finish()
                                             }
                                             .addOnFailureListener { e ->
-                                                // Roll back the Auth account so no orphaned login is left without a Firestore profile
                                                 createdUser.delete().addOnCompleteListener {
                                                     auth.signOut()
                                                     UserSession.username = null
@@ -202,13 +208,44 @@ class RegisterAccount : AppCompatActivity() {
         }
     }
 
+    private fun showDobPicker(etDob: EditText, tvAge: TextView) {
+        val existingCal = DateOfBirthUtils.parseDob(etDob.text.toString())
+        val initialCal = existingCal ?: Calendar.getInstance().apply {
+            add(Calendar.YEAR, -18)
+        }
+
+        val picker = DatePickerDialog(
+            this,
+            { _, selectedYear, selectedMonth, selectedDay ->
+                val formatted = DateOfBirthUtils.formatDob(selectedYear, selectedMonth, selectedDay)
+                val age = DateOfBirthUtils.calculateAge(formatted)
+                if (age == null || !DateOfBirthUtils.isValidDob(formatted)) {
+                    Toast.makeText(this, "Please select a valid date of birth", Toast.LENGTH_SHORT).show()
+                } else {
+                    etDob.setText(formatted)
+                    etDob.error = null
+                    tvAge.text = "Age: $age"
+                }
+            },
+            initialCal.get(Calendar.YEAR),
+            initialCal.get(Calendar.MONTH),
+            initialCal.get(Calendar.DAY_OF_MONTH)
+        )
+
+        // Allow ages between 1 and 120 years old
+        val maxCal = Calendar.getInstance().apply { add(Calendar.YEAR, -1) }
+        val minCal = Calendar.getInstance().apply { add(Calendar.YEAR, -120) }
+        picker.datePicker.maxDate = maxCal.timeInMillis
+        picker.datePicker.minDate = minCal.timeInMillis
+        picker.show()
+    }
+
     private fun setupGenderSpinner(spinner: Spinner) {
         val options = resources.getStringArray(R.array.gender_options)
         val jerseyFont = ResourcesCompat.getFont(this, R.font.jersey10)
 
         val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, options) {
             override fun isEnabled(position: Int): Boolean {
-                // Disable "Select Gender" in the dropdown list
                 return position != 0
             }
 

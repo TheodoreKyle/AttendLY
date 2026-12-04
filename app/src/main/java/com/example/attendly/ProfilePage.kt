@@ -1,5 +1,6 @@
 package com.example.attendly
 
+import android.app.DatePickerDialog
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
@@ -21,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.Calendar
 
 class ProfilePage : AppCompatActivity() {
 
@@ -28,14 +30,15 @@ class ProfilePage : AppCompatActivity() {
     private lateinit var db: FirebaseFirestore
     private lateinit var etFullName: EditText
     private lateinit var etUsername: EditText
-    private lateinit var etAge: EditText
+    private lateinit var etDob: EditText
+    private lateinit var tvProfileAge: TextView
     private lateinit var spGender: Spinner
     private lateinit var tvAccount: TextView
     private lateinit var btnSaveChanges: Button
 
     private var originalFullName: String = ""
     private var originalUsername: String = ""
-    private var originalAge: String = ""
+    private var originalDob: String = ""
     private var originalGender: String = ""
     private var isProfileLoaded: Boolean = false
     private var isSaving: Boolean = false
@@ -49,7 +52,8 @@ class ProfilePage : AppCompatActivity() {
 
         etFullName = findViewById(R.id.etProfileFullName)
         etUsername = findViewById(R.id.etProfileUsername)
-        etAge = findViewById(R.id.etProfileAge)
+        etDob = findViewById(R.id.etProfileDob)
+        tvProfileAge = findViewById(R.id.tvProfileAge)
         spGender = findViewById(R.id.spProfileGender)
         tvAccount = findViewById(R.id.tvProfileAccount)
         btnSaveChanges = findViewById(R.id.btnSaveChanges)
@@ -67,6 +71,10 @@ class ProfilePage : AppCompatActivity() {
         setupChangeListeners()
         loadUserProfile()
 
+        etDob.setOnClickListener {
+            if (!isSaving) showDobPicker()
+        }
+
         btnSaveChanges.setOnClickListener {
             saveProfileChanges()
         }
@@ -80,6 +88,38 @@ class ProfilePage : AppCompatActivity() {
         }
     }
 
+    private fun showDobPicker() {
+        val existingCal = DateOfBirthUtils.parseDob(etDob.text.toString())
+        val initialCal = existingCal ?: Calendar.getInstance().apply {
+            add(Calendar.YEAR, -18)
+        }
+
+        val picker = DatePickerDialog(
+            this,
+            { _, selectedYear, selectedMonth, selectedDay ->
+                val formatted = DateOfBirthUtils.formatDob(selectedYear, selectedMonth, selectedDay)
+                val age = DateOfBirthUtils.calculateAge(formatted)
+                if (age == null || !DateOfBirthUtils.isValidDob(formatted)) {
+                    Toast.makeText(this, "Please select a valid date of birth", Toast.LENGTH_SHORT).show()
+                } else {
+                    etDob.setText(formatted)
+                    etDob.error = null
+                    tvProfileAge.text = "Age: $age"
+                    updateSaveButtonState()
+                }
+            },
+            initialCal.get(Calendar.YEAR),
+            initialCal.get(Calendar.MONTH),
+            initialCal.get(Calendar.DAY_OF_MONTH)
+        )
+
+        val maxCal = Calendar.getInstance().apply { add(Calendar.YEAR, -1) }
+        val minCal = Calendar.getInstance().apply { add(Calendar.YEAR, -120) }
+        picker.datePicker.maxDate = maxCal.timeInMillis
+        picker.datePicker.minDate = minCal.timeInMillis
+        picker.show()
+    }
+
     private fun setupChangeListeners() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -91,7 +131,7 @@ class ProfilePage : AppCompatActivity() {
 
         etFullName.addTextChangedListener(watcher)
         etUsername.addTextChangedListener(watcher)
-        etAge.addTextChangedListener(watcher)
+        etDob.addTextChangedListener(watcher)
 
         spGender.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -107,12 +147,12 @@ class ProfilePage : AppCompatActivity() {
 
         val currentFullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
         val currentUsername = etUsername.text.toString().trim()
-        val currentAge = etAge.text.toString().trim()
+        val currentDob = etDob.text.toString().trim()
         val currentGender = spGender.selectedItem?.toString() ?: ""
 
         return currentFullName != originalFullName ||
                 currentUsername != originalUsername ||
-                currentAge != originalAge ||
+                currentDob != originalDob ||
                 !currentGender.equals(originalGender, ignoreCase = true)
     }
 
@@ -133,15 +173,20 @@ class ProfilePage : AppCompatActivity() {
                         .trim()
                         .replace(Regex("\\s+"), " ")
                     originalUsername = (document.getString("username") ?: "").trim()
-                    originalAge = document.getLong("age")?.toString() ?: ""
-                    originalGender = document.getString("gender") ?: ""
+                    originalDob = (document.getString("dateOfBirth") ?: "").trim()
 
                     etFullName.setText(originalFullName)
                     etUsername.setText(originalUsername)
                     if (originalUsername.isNotEmpty()) {
                         UserSession.username = originalUsername
                     }
-                    etAge.setText(originalAge)
+                    etDob.setText(originalDob)
+
+                    // Dynamically compute age from dateOfBirth (or fall back to legacy age field)
+                    val dynamicAge = DateOfBirthUtils.calculateAge(originalDob)
+                    val legacyAge = document.getLong("age")?.toInt()
+                    val displayAge = dynamicAge ?: legacyAge
+                    tvProfileAge.text = if (displayAge != null) "Age: $displayAge" else "Age: --"
 
                     val savedGender = document.getString("gender") ?: ""
                     val genderOptions = resources.getStringArray(R.array.gender_options)
@@ -170,7 +215,7 @@ class ProfilePage : AppCompatActivity() {
 
         val fullName = etFullName.text.toString().trim().replace(Regex("\\s+"), " ")
         val username = etUsername.text.toString().trim()
-        val ageText = etAge.text.toString().trim()
+        val dob = etDob.text.toString().trim()
         val gender = spGender.selectedItem.toString()
 
         // 1. Full Name validation
@@ -189,11 +234,11 @@ class ProfilePage : AppCompatActivity() {
             return
         }
 
-        // 3. Age validation
-        val age = ageText.toIntOrNull()
-        if (age == null || age <= 0 || age > 120) {
-            etAge.error = "Please enter a valid positive age"
-            etAge.requestFocus()
+        // 3. Date of Birth validation
+        val age = DateOfBirthUtils.calculateAge(dob)
+        if (dob.isEmpty() || age == null || !DateOfBirthUtils.isValidDob(dob)) {
+            etDob.error = "Please select a valid date of birth"
+            Toast.makeText(this, "Please select a valid date of birth", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -257,6 +302,7 @@ class ProfilePage : AppCompatActivity() {
                     val updates = mapOf(
                         "fullName" to fullName,
                         "username" to username,
+                        "dateOfBirth" to dob,
                         "age" to age,
                         "gender" to gender
                     )
@@ -266,7 +312,7 @@ class ProfilePage : AppCompatActivity() {
                         .addOnSuccessListener {
                             originalFullName = fullName
                             originalUsername = username
-                            originalAge = age.toString()
+                            originalDob = dob
                             originalGender = gender
                             UserSession.username = username
 
