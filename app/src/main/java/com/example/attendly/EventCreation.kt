@@ -82,6 +82,8 @@ class EventCreation : AppCompatActivity() {
 
     private var editEventId: String? = null
     private var existingImageBase64: String = ""
+    private var existingImageName: String = ""
+    private var existingCreatorId: String = ""
     private var existingJoinedCount: Int = 0
     private var imageRemovedInEdit: Boolean = false
 
@@ -314,7 +316,7 @@ class EventCreation : AppCompatActivity() {
                 etDateTime.setText(doc.getString("dateTime") ?: "")
 
                 val loadedDateTime = doc.getString("dateTime") ?: ""
-                if (EventDateUtils.isEventEnded(loadedDateTime)) {
+                if (EventDateUtils.isEventEnded(loadedDateTime) && !UserSession.isAdmin) {
                     Toast.makeText(this, "Ended events cannot be modified.", Toast.LENGTH_SHORT).show()
                     finish()
                     return@addOnSuccessListener
@@ -347,6 +349,14 @@ class EventCreation : AppCompatActivity() {
                                 llUploadPlaceholder.visibility = View.GONE
                             }
                         }
+                    }
+                } else if (existingImageName.isNotEmpty()) {
+                    val resId = resources.getIdentifier(existingImageName, "drawable", packageName)
+                    if (resId != 0) {
+                        ivEventPreview.setImageResource(resId)
+                        ivEventPreview.visibility = View.VISIBLE
+                        btnRemoveImage.visibility = View.VISIBLE
+                        llUploadPlaceholder.visibility = View.GONE
                     }
                 }
             }
@@ -572,11 +582,17 @@ class EventCreation : AppCompatActivity() {
                 },
                 onNoConflict = {
                     imageExecutor.execute {
-                        val updatedImageBase64 = when {
-                            imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
-                            imageRemovedInEdit -> ""
-                            else -> existingImageBase64
-                        }
+                        val updatedImageName = if (imageUriToEncode != null || imageRemovedInEdit) "" else existingImageName
+                        val updates = mapOf(
+                            "name" to name,
+                            "category" to category,
+                            "dateTime" to dateTime,
+                            "location" to location,
+                            "description" to description,
+                            "capacity" to capacity,
+                            "imageName" to updatedImageName,
+                            "imageBase64" to updatedImageBase64
+                        )
 
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
@@ -609,7 +625,7 @@ class EventCreation : AppCompatActivity() {
                                 }
 
                                 val liveDateTime = snapshot.getString("dateTime") ?: ""
-                                if (EventDateUtils.isEventEnded(liveDateTime)) {
+                                if (EventDateUtils.isEventEnded(liveDateTime) && !UserSession.isAdmin) {
                                     throw IllegalStateException("This event has already ended and can no longer be modified.")
                                 }
 
@@ -777,6 +793,7 @@ class EventCreation : AppCompatActivity() {
                     val username = document.getString("username")
                     if (!username.isNullOrEmpty()) {
                         UserSession.username = username
+                        UserSession.role = document.getString("role") ?: "user"
                         tvGreetings.text = "Hi, $username!"
                     } else {
                         tvGreetings.text = "Hi, User!"
@@ -1002,17 +1019,18 @@ class EventCreation : AppCompatActivity() {
     private fun validateAllFields(): Boolean {
         val validName = validateEventName()
         val validCategory = validateCategory()
+        val isAdminEditing = UserSession.isAdmin && !editEventId.isNullOrEmpty()
         val dateTimeText = etDateTime.text.toString().trim()
         val validDateTime = when {
             dateTimeText.isEmpty() -> {
                 etDateTime.error = "Please select a date and time"
                 false
             }
-            EventDateUtils.isEventEnded(dateTimeText) -> {
+            !isAdminEditing && EventDateUtils.isEventEnded(dateTimeText) -> {
                 etDateTime.error = "This event date and time has already ended"
                 false
             }
-            EventDateUtils.isStartInPast(dateTimeText) -> {
+            !isAdminEditing && EventDateUtils.isStartInPast(dateTimeText) -> {
                 etDateTime.error = "Event start time must be in the future"
                 false
             }

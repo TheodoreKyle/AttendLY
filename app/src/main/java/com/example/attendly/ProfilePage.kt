@@ -197,6 +197,7 @@ class ProfilePage : AppCompatActivity() {
                     originalGender = spGender.selectedItem?.toString() ?: ""
 
                     val role = document.getString("role") ?: "user"
+                    UserSession.role = role
                     tvAccount.text = if (role.equals("admin", ignoreCase = true)) "Admin" else "Regular"
 
                     isProfileLoaded = true
@@ -384,7 +385,7 @@ class ProfilePage : AppCompatActivity() {
 
         btnConfirmLogout.setOnClickListener {
             auth.signOut()
-            UserSession.username = null
+            UserSession.clear()
             dialog.dismiss()
             val intent = Intent(this, MainActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

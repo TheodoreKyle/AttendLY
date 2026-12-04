@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
                                         val username = doc?.getString("username")
                                         UserSession.username =
                                             if (!username.isNullOrEmpty()) username else "User"
+                                        UserSession.role = doc?.getString("role") ?: "user"
                                         Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
                                         goToMainPage()
                                     }

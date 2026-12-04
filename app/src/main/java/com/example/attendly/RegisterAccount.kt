@@ -210,6 +210,7 @@ class RegisterAccount : AppCompatActivity() {
                                             .set(userData)
                                             .addOnSuccessListener {
                                                 UserSession.username = username
+                                                UserSession.role = "user"
                                                 Toast.makeText(this, "Account created!", Toast.LENGTH_SHORT).show()
                                                 val intent = Intent(this, MainPage::class.java)
                                                 intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -219,7 +220,7 @@ class RegisterAccount : AppCompatActivity() {
                                             .addOnFailureListener { e ->
                                                 createdUser.delete().addOnCompleteListener {
                                                     auth.signOut()
-                                                    UserSession.username = null
+                                                    UserSession.clear()
                                                     btnCreate.isEnabled = true
                                                     Toast.makeText(
                                                         this,

@@ -18,6 +18,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.ScrollView
+import android.view.Gravity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.res.ResourcesCompat
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
@@ -117,7 +119,7 @@ class EventsPage : AppCompatActivity() {
         tvViewAttendees = findViewById(R.id.tvViewAttendees)
 
         val openAttendees = {
-            if (isCreator && hasLoadedEvent) {
+            if ((isCreator || UserSession.isAdmin) && hasLoadedEvent) {
                 showAttendeesDialog()
             }
         }
@@ -133,13 +135,14 @@ class EventsPage : AppCompatActivity() {
         }
 
         btnDeleteEvent.setOnClickListener {
-            if (!isDeletingEvent && !isOpeningModify && isCreator) {
+            if (!isDeletingEvent && !isOpeningModify && (isCreator || UserSession.isAdmin)) {
                 showDeleteConfirmationDialog()
             }
         }
 
         btnModifyEvent.setOnClickListener {
-            if (!isDeletingEvent && !isOpeningModify && isCreator && !isEventEnded && !eventId.isNullOrEmpty()) {
+            val canModify = UserSession.isAdmin || (isCreator && !isEventEnded)
+            if (!isDeletingEvent && !isOpeningModify && canModify && !eventId.isNullOrEmpty()) {
                 isOpeningModify = true
                 btnModifyEvent.isEnabled = false
                 val intent = Intent(this, EventCreation::class.java)
@@ -164,6 +167,7 @@ class EventsPage : AppCompatActivity() {
 
     private fun loadUsername() {
         val cached = UserSession.username
+        UserSession.role = document.getString("role") ?: "user"
         if (!cached.isNullOrEmpty()) {
             tvGreetings.text = "Hi, $cached!"
             return
@@ -290,16 +294,22 @@ class EventsPage : AppCompatActivity() {
 
                 updateEventBanner(imageBase64, imageName)
 
-                if (isCreator) {
-                    flJoinContainer.visibility = View.GONE
+                val isAdmin = UserSession.isAdmin
+                val canManageEvent = isCreator || isAdmin
+
+                if (canManageEvent) {
                     llCreatorActions.visibility = View.VISIBLE
-                    btnModifyEvent.visibility = if (isEventEnded) View.GONE else View.VISIBLE
-                    tvViewAttendees.visibility = View.VISIBLE
+                    btnModifyEvent.visibility = if (!isEventEnded || isAdmin) View.VISIBLE else View.GONE
                     btnDeleteEvent.visibility = View.VISIBLE
+                    tvViewAttendees.visibility = View.VISIBLE
                 } else {
                     llCreatorActions.visibility = View.GONE
-                    flJoinContainer.visibility = View.VISIBLE
                     tvViewAttendees.visibility = View.GONE
+                }
+
+                // Regular users (and Admins on events they didn't create) can still Join/Leave active events
+                if (!isCreator) {
+                    flJoinContainer.visibility = View.VISIBLE
                     if (!isUpdatingJoin) {
                         setJoinLoading(false)
                         updateJoinButtonState()
@@ -310,9 +320,17 @@ class EventsPage : AppCompatActivity() {
                             conflictingEventTime = null
                         }
                     }
+                } else {
+                    flJoinContainer.visibility = View.GONE
                 }
             }
     }
+
+    private data class AttendeeItem(
+        val uid: String,
+        val username: String,
+        val isHost: Boolean
+    )
 
     private fun showAttendeesDialog() {
         val dialog = Dialog(this)
@@ -322,6 +340,222 @@ class EventsPage : AppCompatActivity() {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
+
+        val tvSubtitle = dialog.findViewById<TextView>(R.id.tvAttendeesSubtitle)
+        val pbLoading = dialog.findViewById<ProgressBar>(R.id.pbAttendeesLoading)
+        val tvEmpty = dialog.findViewById<TextView>(R.id.tvNoAttendees)
+        val svList = dialog.findViewById<ScrollView>(R.id.svAttendeesList)
+        val llList = dialog.findViewById<LinearLayout>(R.id.llAttendeesList)
+        val btnClose = dialog.findViewById<AppCompatButton>(R.id.btnCloseAttendees)
+
+        tvSubtitle.text = "$currentCount / $maxCapacity joined"
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+
+        val uids = currentJoinedUserIds
+        if (uids.isEmpty()) {
+            pbLoading.visibility = View.GONE
+            tvEmpty.visibility = View.VISIBLE
+            return
+        }
+
+        NetworkManager.checkRealInternet { isOnline ->
+            if (isFinishing || isDestroyed || !dialog.isShowing) return@checkRealInternet
+            if (!isOnline) {
+                dialog.dismiss()
+                NetworkManager.showOfflineDialogForActivity(this)
+                return@checkRealInternet
+            }
+
+            val fetchTasks = uids.map { uid ->
+                db.collection("users").document(uid).get()
+            }
+
+            Tasks.whenAllComplete(fetchTasks)
+                .addOnSuccessListener { completedTasks ->
+                    if (isFinishing || isDestroyed || !dialog.isShowing) return@addOnSuccessListener
+
+                    val hostEntries = mutableListOf<AttendeeItem>()
+                    val attendeeEntries = mutableListOf<AttendeeItem>()
+
+                    completedTasks.forEachIndexed { index, task ->
+                        val uid = uids[index]
+                        val doc = if (task.isSuccessful) task.result as? DocumentSnapshot else null
+                        val username = doc?.getString("username")
+                            ?.takeUnless { it.isBlank() }
+                            ?: "Unknown User"
+                        val isHost = uid == currentCreatorId
+
+                        val item = AttendeeItem(uid, username, isHost)
+                        if (isHost) hostEntries.add(item) else attendeeEntries.add(item)
+                    }
+
+                    val orderedAttendees =
+                        (hostEntries + attendeeEntries.sortedBy { it.username.lowercase() }).toMutableList()
+                    pbLoading.visibility = View.GONE
+
+                    fun renderList() {
+                        llList.removeAllViews()
+                        tvSubtitle.text = "${orderedAttendees.size} / $maxCapacity joined"
+
+                        if (orderedAttendees.isEmpty()) {
+                            svList.visibility = View.GONE
+                            tvEmpty.text = "No attendees yet."
+                            tvEmpty.visibility = View.VISIBLE
+                            return
+                        }
+
+                        val jerseyFont = ResourcesCompat.getFont(this, R.font.jersey10)
+                        val density = resources.displayMetrics.density
+                        val padH = (12 * density).toInt()
+                        val padV = (8 * density).toInt()
+                        val marginBottom = (8 * density).toInt()
+                        val isAdmin = UserSession.isAdmin
+
+                        orderedAttendees.forEachIndexed { idx, item ->
+                            val rowLayout = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                setBackgroundResource(R.drawable.edittext_box)
+                                setPadding(padH, padV, padH, padV)
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply {
+                                    bottomMargin = marginBottom
+                                }
+                            }
+
+                            val displayName = if (item.isHost) "${item.username} (Host)" else item.username
+                            val tvName = TextView(this).apply {
+                                text = "${idx + 1}.  $displayName"
+                                typeface = jerseyFont
+                                textSize = 22f
+                                setTextColor(
+                                    if (item.isHost) Color.parseColor("#C7C589") else Color.WHITE
+                                )
+                                layoutParams = LinearLayout.LayoutParams(
+                                    0,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                    1f
+                                )
+                            }
+                            rowLayout.addView(tvName)
+
+                            if (isAdmin) {
+                                val btnRemove = TextView(this).apply {
+                                    text = "Remove"
+                                    typeface = jerseyFont
+                                    textSize = 16f
+                                    setTextColor(Color.parseColor("#F5D0D2"))
+                                    setBackgroundResource(R.drawable.btn_leave_bg)
+                                    setPadding((10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt())
+                                    isClickable = true
+                                    isFocusable = true
+                                    layoutParams = LinearLayout.LayoutParams(
+                                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                    ).apply {
+                                        marginStart = (8 * density).toInt()
+                                    }
+                                    setOnClickListener {
+                                        confirmAndRemoveAttendee(item, this) {
+                                            orderedAttendees.removeAll { it.uid == item.uid }
+                                            renderList()
+                                        }
+                                    }
+                                }
+                                rowLayout.addView(btnRemove)
+                            }
+
+                            llList.addView(rowLayout)
+                        }
+
+                        tvEmpty.visibility = View.GONE
+                        svList.visibility = View.VISIBLE
+                    }
+
+                    renderList()
+                }
+                .addOnFailureListener {
+                    if (isFinishing || isDestroyed || !dialog.isShowing) return@addOnFailureListener
+                    pbLoading.visibility = View.GONE
+                    tvEmpty.text = "Failed to load attendees."
+                    tvEmpty.visibility = View.VISIBLE
+                }
+        }
+    }
+
+    private fun confirmAndRemoveAttendee(
+        item: AttendeeItem,
+        removeButton: TextView,
+        onRemoved: () -> Unit
+    ) {
+        val id = eventId ?: return
+        val message = if (item.isHost) {
+            "Remove ${item.username} (Host) from this event? This will also remove their creator ownership of this event."
+        } else {
+            "Remove ${item.username} from this event?"
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Remove Participant")
+            .setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove") { _, _ ->
+                removeButton.isEnabled = false
+                removeButton.text = "..."
+
+                NetworkManager.checkRealInternet { isOnline ->
+                    if (isFinishing || isDestroyed) return@checkRealInternet
+                    if (!isOnline) {
+                        removeButton.isEnabled = true
+                        removeButton.text = "Remove"
+                        NetworkManager.showOfflineDialogForActivity(this)
+                        return@checkRealInternet
+                    }
+
+                    val docRef = db.collection("events").document(id)
+                    db.runTransaction { transaction ->
+                        val snapshot = transaction.get(docRef)
+                        if (!snapshot.exists()) {
+                            throw IllegalStateException("Event no longer exists.")
+                        }
+
+                        val joinedUsers = (snapshot.get("joinedUsers") as? List<*>)
+                            ?.filterIsInstance<String>()
+                            ?.toMutableList()
+                            ?: mutableListOf()
+
+                        joinedUsers.remove(item.uid)
+
+                        val updates = mutableMapOf<String, Any>("joinedUsers" to joinedUsers)
+                        if (snapshot.getString("creatorId") == item.uid) {
+                            updates["creatorId"] = ""
+                        }
+
+                        transaction.update(docRef, updates)
+                        null
+                    }.addOnSuccessListener {
+                        Toast.makeText(
+                            this,
+                            "Removed ${item.username} from the event.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onRemoved()
+                    }.addOnFailureListener { e ->
+                        removeButton.isEnabled = true
+                        removeButton.text = "Remove"
+                        Toast.makeText(
+                            this,
+                            e.message ?: "Failed to remove participant.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            .show()
+    }
 
         val tvSubtitle = dialog.findViewById<TextView>(R.id.tvAttendeesSubtitle)
         val pbLoading = dialog.findViewById<ProgressBar>(R.id.pbAttendeesLoading)

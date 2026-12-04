@@ -42,7 +42,7 @@ class SplashActivity : AppCompatActivity() {
     private fun loadUserAndNavigate() {
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser == null) {
-            UserSession.username = null
+            UserSession.clear()
             navigateTo(MainActivity::class.java)
             return
         }
@@ -56,6 +56,7 @@ class SplashActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@addOnSuccessListener
                 val name = document?.getString("username")
                 UserSession.username = if (!name.isNullOrEmpty()) name else "User"
+                UserSession.role = document?.getString("role") ?: "user"
                 navigateTo(MainPage::class.java)
             }
             .addOnFailureListener {

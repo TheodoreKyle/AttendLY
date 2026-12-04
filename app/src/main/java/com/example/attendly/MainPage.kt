@@ -276,6 +276,7 @@ class MainPage : AppCompatActivity() {
         val uid = auth.currentUser?.uid ?: return
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
+                UserSession.role = document.getString("role") ?: "user"
                 if (document != null && document.exists()) {
                     val username = document.getString("username")
                     if (!username.isNullOrEmpty()) {
@@ -289,53 +290,62 @@ class MainPage : AppCompatActivity() {
     }
 
     private fun seedMissingBuiltInEvents(existingDocs: Map<String, DocumentSnapshot>) {
-        // 1. CODM BR Tournament
-        val codmDocRef = db.collection("events").document("codm_br_tournament")
-        val codmDescription = """
-            This is a Solo Battle Royale tournament in which the map rotation will be: Isolated - Blackout - Verdansk - Isolated
-
-            Registration is on a first-come, first-served basis, and this tournament is free of charge
-
-            There are no minimum rank requirements to join. Everyone is welcome to play. The Room Lobby Code will be sent to the email address registered in this app.
-        """.trimIndent()
-
-        val existingCodm = existingDocs["codm_br_tournament"]
-        if (existingCodm == null) {
-            val codmEvent = hashMapOf(
-                "name" to "CODM BR Tournament",
-                "category" to "Gaming",
-                "dateTime" to "Dec. 18, 2026 | 5PM - 9PM",
-                "location" to "Online / Garena CODM Lobby",
-                "description" to codmDescription,
-                "capacity" to 100,
-                "joinedUsers" to emptyList<String>(),
-                "creatorId" to "system",
-                "imageName" to "codm_br"
-            )
-            codmDocRef.set(codmEvent)
-        } else {
-            val currentDesc = existingCodm.getString("description")
-            val oldPlaceholder =
-                "Prepare for the biggest CODM Battle Royale Tournament! Drop in, survive, and claim the victory."
-            if (currentDesc.isNullOrEmpty() || currentDesc == oldPlaceholder) {
-                codmDocRef.update("description", codmDescription)
+        val seedDocRef = db.collection("app_config").document("seed")
+        seedDocRef.get().addOnSuccessListener { seedDoc ->
+            if (seedDoc != null && seedDoc.getBoolean("builtInEventsSeeded") == true) {
+                return@addOnSuccessListener
             }
-        }
 
-        // 2. REV Quezon City Half-Marathon
-        if (!existingDocs.containsKey("rev_qc_half_marathon")) {
-            val marathonEvent = hashMapOf(
-                "name" to "REV Quezon City Half-Marathon",
-                "category" to "Marathon",
-                "dateTime" to "Jan. 7, 2027 | 3AM - 8AM",
-                "location" to "Diliman, Quezon City",
-                "description" to "A competitive road-running event featuring a 21.0975-kilometer half-marathon course.",
-                "capacity" to 200,
-                "joinedUsers" to emptyList<String>(),
-                "creatorId" to "system",
-                "imageName" to "marathon"
-            )
-            db.collection("events").document("rev_qc_half_marathon").set(marathonEvent)
+            // 1. CODM BR Tournament
+            val codmDocRef = db.collection("events").document("codm_br_tournament")
+            val codmDescription = """
+                This is a Solo Battle Royale tournament in which the map rotation will be: Isolated - Blackout - Verdansk - Isolated
+
+                Registration is on a first-come, first-served basis, and this tournament is free of charge
+
+                There are no minimum rank requirements to join. Everyone is welcome to play. The Room Lobby Code will be sent to the email address registered in this app.
+            """.trimIndent()
+
+            val existingCodm = existingDocs["codm_br_tournament"]
+            if (existingCodm == null) {
+                val codmEvent = hashMapOf(
+                    "name" to "CODM BR Tournament",
+                    "category" to "Gaming",
+                    "dateTime" to "Dec. 18, 2026 | 5PM - 9PM",
+                    "location" to "Online / Garena CODM Lobby",
+                    "description" to codmDescription,
+                    "capacity" to 100,
+                    "joinedUsers" to emptyList<String>(),
+                    "creatorId" to "system",
+                    "imageName" to "codm_br"
+                )
+                codmDocRef.set(codmEvent)
+            } else {
+                val currentDesc = existingCodm.getString("description")
+                val oldPlaceholder =
+                    "Prepare for the biggest CODM Battle Royale Tournament! Drop in, survive, and claim the victory."
+                if (currentDesc.isNullOrEmpty() || currentDesc == oldPlaceholder) {
+                    codmDocRef.update("description", codmDescription)
+                }
+            }
+
+            // 2. REV Quezon City Half-Marathon
+            if (!existingDocs.containsKey("rev_qc_half_marathon")) {
+                val marathonEvent = hashMapOf(
+                    "name" to "REV Quezon City Half-Marathon",
+                    "category" to "Marathon",
+                    "dateTime" to "Jan. 7, 2027 | 3AM - 8AM",
+                    "location" to "Diliman, Quezon City",
+                    "description" to "A competitive road-running event featuring a 21.0975-kilometer half-marathon course.",
+                    "capacity" to 200,
+                    "joinedUsers" to emptyList<String>(),
+                    "creatorId" to "system",
+                    "imageName" to "marathon"
+                )
+                db.collection("events").document("rev_qc_half_marathon").set(marathonEvent)
+            }
+
+            seedDocRef.set(mapOf("builtInEventsSeeded" to true))
         }
     }
 
