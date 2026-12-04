@@ -180,26 +180,28 @@ class MainActivity : AppCompatActivity() {
         editText.getLocationInWindow(fieldLoc)
 
         val currentFieldTop = fieldLoc[1] - scrollViewLoc[1]
-        val fieldTopInContent = currentFieldTop + svLogin.scrollY
-
-        var desiredTopOffset = maxOf((visibleHeight * 0.25f).toInt(), dpToPx(84))
-        val bottomMargin = dpToPx(16)
-        if (desiredTopOffset + editText.height + bottomMargin > visibleHeight) {
-            desiredTopOffset =
-                (visibleHeight - editText.height - bottomMargin).coerceAtLeast(dpToPx(42))
-        }
+        val currentFieldBottom = currentFieldTop + editText.height
+        val bottomMargin = dpToPx(24)
+        val topMargin = dpToPx(64)
 
         val maxScrollY = (contentChild.height - visibleHeight).coerceAtLeast(0)
-        val targetScrollY = (fieldTopInContent - desiredTopOffset).coerceIn(0, maxScrollY)
 
-        if (onlyIfNeeded) {
-            val isBlockedByKeyboard = currentFieldTop + editText.height + bottomMargin > visibleHeight
-            val isTooHigh = currentFieldTop < dpToPx(48)
-            val isFarFromTarget = abs(svLogin.scrollY - targetScrollY) > dpToPx(24)
-            if (!isBlockedByKeyboard && !isTooHigh && !isFarFromTarget) return
+        // Only scroll if the keyboard actually blocks the field (or it scrolled off the top)
+        val targetScrollY = when {
+            currentFieldBottom + bottomMargin > visibleHeight -> {
+                val overlap = (currentFieldBottom + bottomMargin) - visibleHeight
+                (svLogin.scrollY + overlap).coerceIn(0, maxScrollY)
+            }
+            currentFieldTop < topMargin -> {
+                val above = topMargin - currentFieldTop
+                (svLogin.scrollY - above).coerceIn(0, maxScrollY)
+            }
+            else -> return
         }
 
-        svLogin.smoothScrollTo(0, targetScrollY)
+        if (abs(svLogin.scrollY - targetScrollY) > dpToPx(4)) {
+            svLogin.smoothScrollTo(0, targetScrollY)
+        }
     }
 
     private fun dpToPx(dp: Int): Int {
