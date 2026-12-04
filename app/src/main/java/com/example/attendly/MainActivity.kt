@@ -2,9 +2,12 @@ package com.example.attendly
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.util.Patterns
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -29,8 +32,11 @@ class MainActivity : AppCompatActivity() {
 
         val etLoginEmail = findViewById<EditText>(R.id.etLoginEmail)
         val etLoginPassword = findViewById<EditText>(R.id.etLoginPassword)
+        val btnToggleLoginPassword = findViewById<ImageButton>(R.id.btnToggleLoginPassword)
         val tvNoAccount = findViewById<TextView>(R.id.tvNoAccount)
         val btnSubmit = findViewById<Button>(R.id.btnSubmit)
+
+        setupPasswordToggle(etLoginPassword, btnToggleLoginPassword)
 
         tvNoAccount.setOnClickListener {
             startActivity(Intent(this, RegisterAccount::class.java))
@@ -93,6 +99,21 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
             }
+        }
+    }
+
+    private fun setupPasswordToggle(editText: EditText, toggleButton: ImageButton) {
+        var isPasswordVisible = false
+        toggleButton.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            if (isPasswordVisible) {
+                editText.transformationMethod = HideReturnsTransformationMethod.getInstance()
+                toggleButton.setImageResource(R.drawable.ic_eye_open)
+            } else {
+                editText.transformationMethod = PasswordTransformationMethod.getInstance()
+                toggleButton.setImageResource(R.drawable.ic_eye_closed)
+            }
+            editText.setSelection(editText.text?.length ?: 0)
         }
     }
 

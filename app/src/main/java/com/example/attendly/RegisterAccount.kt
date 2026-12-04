@@ -13,6 +13,9 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
+import android.widget.ImageButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import com.google.firebase.auth.FirebaseAuth
@@ -38,6 +41,13 @@ class RegisterAccount : AppCompatActivity() {
         val spGender = findViewById<Spinner>(R.id.spGender)
         val etEmail = findViewById<EditText>(R.id.etEmail)
         val etPassword = findViewById<EditText>(R.id.etPassword)
+        val etConfirmPassword = findViewById<EditText>(R.id.etConfirmPassword)
+        val btnTogglePassword = findViewById<ImageButton>(R.id.btnTogglePassword)
+        val btnToggleConfirmPassword = findViewById<ImageButton>(R.id.btnToggleConfirmPassword)
+
+        setupPasswordToggle(etPassword, btnTogglePassword)
+        setupPasswordToggle(etConfirmPassword, btnToggleConfirmPassword)
+
         val btnCreate = findViewById<Button>(R.id.createAccount)
         val btnLogin = findViewById<TextView>(R.id.btnLogin)
 
@@ -59,6 +69,7 @@ class RegisterAccount : AppCompatActivity() {
             val gender = spGender.selectedItem.toString()
             val email = etEmail.text.toString().trim()
             val password = etPassword.text.toString()
+            val confirmPassword = etConfirmPassword.text.toString()
 
             // 1. Full Name validation (letters, spaces, ñ/Ñ only; must start with uppercase)
             val fullNameRegex = Regex("^[A-ZÑ][a-zA-ZñÑ\\s]*$")
@@ -101,6 +112,19 @@ class RegisterAccount : AppCompatActivity() {
             if (password.length < 6) {
                 etPassword.error = "Password must be at least 6 characters"
                 etPassword.requestFocus()
+                return@setOnClickListener
+            }
+
+            // 6b. Confirm Password validation
+            if (confirmPassword.isEmpty()) {
+                etConfirmPassword.error = "Please confirm your password"
+                etConfirmPassword.requestFocus()
+                return@setOnClickListener
+            }
+
+            if (confirmPassword != password) {
+                etConfirmPassword.error = "Passwords do not match. Please re-enter."
+                etConfirmPassword.requestFocus()
                 return@setOnClickListener
             }
 
@@ -269,5 +293,20 @@ class RegisterAccount : AppCompatActivity() {
         }
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = adapter
+    }
+
+    private fun setupPasswordToggle(editText: EditText, toggleButton: ImageButton) {
+        var isPasswordVisible = false
+        toggleButton.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            if (isPasswordVisible) {
+                editText.transformationMethod = HideReturnsTransformationMethod.getInstance()
+                toggleButton.setImageResource(R.drawable.ic_eye_open)
+            } else {
+                editText.transformationMethod = PasswordTransformationMethod.getInstance()
+                toggleButton.setImageResource(R.drawable.ic_eye_closed)
+            }
+            editText.setSelection(editText.text?.length ?: 0)
+        }
     }
 }
