@@ -240,6 +240,23 @@
                                 android:text="0/100"
                                 android:textColor="#FFFFFF"
                                 android:textSize="18sp" />
+
+                            <TextView
+                                android:id="@+id/tvViewAttendees"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="10dp"
+                                android:background="@drawable/btn_modify_bg"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="@font/jersey10"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
+                                android:text="View Attendees"
+                                android:textColor="#D7ECF7"
+                                android:textSize="16sp"
+                                android:visibility="gone" />
+
                         </LinearLayout>
 
                         <LinearLayout
