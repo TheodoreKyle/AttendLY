@@ -40,6 +40,21 @@ object EventDateUtils {
         return startTs != Long.MAX_VALUE && startTs <= System.currentTimeMillis()
     }
 
+    fun hasTimeConflict(dateTimeA: String, dateTimeB: String): Boolean {
+        val startA = parseStartTimestamp(dateTimeA)
+        val endA = parseEndTimestamp(dateTimeA)
+        val startB = parseStartTimestamp(dateTimeB)
+        val endB = parseEndTimestamp(dateTimeB)
+
+        if (startA == Long.MAX_VALUE || endA == Long.MAX_VALUE ||
+            startB == Long.MAX_VALUE || endB == Long.MAX_VALUE
+        ) {
+            return false
+        }
+
+        return startA < endB && startB < endA
+    }
+
     private fun parseDateTime(datePart: String, timePart: String): Long {
         val text = if (timePart.isNotEmpty()) "$datePart $timePart" else datePart
         for (pattern in dateTimePatterns) {

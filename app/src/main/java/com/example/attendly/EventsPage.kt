@@ -53,6 +53,9 @@ class EventsPage : AppCompatActivity() {
 
     private var currentJoinedUserIds: List<String> = emptyList()
     private var currentCreatorId: String = ""
+    private var currentEventDateTime: String = ""
+    private var conflictingEventName: String? = null
+    private var conflictingEventTime: String? = null
     private var eventId: String? = null
     private var eventListener: ListenerRegistration? = null
     private var isUserJoined: Boolean = false
@@ -258,6 +261,7 @@ class EventsPage : AppCompatActivity() {
                 val category = doc.getString("category") ?: ""
                 val location = doc.getString("location").takeUnless { it.isNullOrEmpty() } ?: "TBA"
                 val dateTime = doc.getString("dateTime") ?: ""
+                currentEventDateTime = dateTime
                 val description = doc.getString("description").takeUnless { it.isNullOrEmpty() }
                     ?: "No description provided."
                 val imageName = doc.getString("imageName") ?: ""
@@ -299,6 +303,12 @@ class EventsPage : AppCompatActivity() {
                     if (!isUpdatingJoin) {
                         setJoinLoading(false)
                         updateJoinButtonState()
+                        if (!isUserJoined && !isEventEnded) {
+                            checkUserJoinConflict(id, dateTime)
+                        } else {
+                            conflictingEventName = null
+                            conflictingEventTime = null
+                        }
                     }
                 }
             }
@@ -522,6 +532,13 @@ class EventsPage : AppCompatActivity() {
                 btnJoin.isEnabled = false
                 btnJoin.alpha = 0.7f
             }
+            conflictingEventName != null -> {
+                btnJoin.text = "Conflict"
+                btnJoin.setBackgroundResource(R.drawable.description_box)
+                btnJoin.setTextColor(Color.parseColor("#E35E60"))
+                btnJoin.isEnabled = true
+                btnJoin.alpha = 0.85f
+            }
             else -> {
                 btnJoin.text = "Join"
                 btnJoin.setBackgroundResource(R.drawable.btn_join_bg)
@@ -532,15 +549,107 @@ class EventsPage : AppCompatActivity() {
         }
     }
 
+    private fun checkUserJoinConflict(currentId: String, targetDateTime: String) {
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("events")
+            .whereArrayContains("joinedUsers", uid)
+            .get()
+            .addOnSuccessListener { snapshots ->
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+
+                val conflictDoc = snapshots.documents.firstOrNull { doc ->
+                    doc.id != currentId &&
+                            EventDateUtils.hasTimeConflict(targetDateTime, doc.getString("dateTime") ?: "")
+                }
+
+                conflictingEventName = conflictDoc?.getString("name")
+                conflictingEventTime = conflictDoc?.getString("dateTime")
+
+                if (!isUpdatingJoin && !isCreator) {
+                    updateJoinButtonState()
+                }
+            }
+    }
+
     private fun toggleJoinEvent() {
         if (isUpdatingJoin || !hasLoadedEvent || isCreator || isEventEnded) return
 
         val uid = auth.currentUser?.uid ?: return
         val id = eventId ?: return
-        val docRef = db.collection("events").document(id)
+
+        // If already known to conflict, show which event conflicts without joining
+        if (!isUserJoined && conflictingEventName != null) {
+            Toast.makeText(
+                this,
+                "Cannot join: Time conflicts with \"$conflictingEventName\" ($conflictingEventTime)",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
         isUpdatingJoin = true
         setJoinLoading(true)
+
+        NetworkManager.checkRealInternet { isOnline ->
+            if (isFinishing || isDestroyed) return@checkRealInternet
+            if (!isOnline) {
+                isUpdatingJoin = false
+                setJoinLoading(false)
+                updateJoinButtonState()
+                NetworkManager.showOfflineDialogForActivity(this)
+                return@checkRealInternet
+            }
+
+            // Leaving doesn't need a conflict check
+            if (isUserJoined) {
+                runJoinLeaveTransaction(uid, id)
+                return@checkRealInternet
+            }
+
+            // Re-verify live schedule conflicts right before joining
+            db.collection("events")
+                .whereArrayContains("joinedUsers", uid)
+                .get()
+                .addOnSuccessListener { snapshots ->
+                    if (isFinishing || isDestroyed) return@addOnSuccessListener
+
+                    val conflictDoc = snapshots.documents.firstOrNull { doc ->
+                        doc.id != id &&
+                                EventDateUtils.hasTimeConflict(
+                                    currentEventDateTime,
+                                    doc.getString("dateTime") ?: ""
+                                )
+                    }
+
+                    if (conflictDoc != null) {
+                        conflictingEventName = conflictDoc.getString("name") ?: "another event"
+                        conflictingEventTime = conflictDoc.getString("dateTime") ?: ""
+                        isUpdatingJoin = false
+                        setJoinLoading(false)
+                        updateJoinButtonState()
+                        Toast.makeText(
+                            this,
+                            "Cannot join: Time conflicts with \"$conflictingEventName\" ($conflictingEventTime)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        conflictingEventName = null
+                        conflictingEventTime = null
+                        runJoinLeaveTransaction(uid, id)
+                    }
+                }
+                .addOnFailureListener {
+                    if (isFinishing || isDestroyed) return@addOnFailureListener
+                    isUpdatingJoin = false
+                    setJoinLoading(false)
+                    updateJoinButtonState()
+                    Toast.makeText(this, "Could not verify your schedule. Please try again.", Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
+
+    private fun runJoinLeaveTransaction(uid: String, id: String) {
+        val docRef = db.collection("events").document(id)
 
         // Use a Firestore transaction so capacity check + database update are atomic
         db.runTransaction { transaction ->
@@ -576,6 +685,10 @@ class EventsPage : AppCompatActivity() {
             }
         }.addOnSuccessListener { joined ->
             isUserJoined = joined
+            if (joined) {
+                conflictingEventName = null
+                conflictingEventTime = null
+            }
             isUpdatingJoin = false
             setJoinLoading(false)
             updateJoinButtonState()

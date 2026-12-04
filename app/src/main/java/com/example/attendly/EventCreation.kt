@@ -27,16 +27,19 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatButton
 import androidx.cardview.widget.CardView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -354,6 +357,53 @@ class EventCreation : AppCompatActivity() {
             }
     }
 
+    private fun checkCreatorScheduleConflict(
+        uid: String,
+        targetDateTime: String,
+        excludeEventId: String?,
+        onNoConflict: () -> Unit,
+        onConflict: (conflictName: String, conflictDateTime: String) -> Unit,
+        onError: () -> Unit
+    ) {
+        val joinedTask = db.collection("events").whereArrayContains("joinedUsers", uid).get()
+        val createdTask = db.collection("events").whereEqualTo("creatorId", uid).get()
+
+        Tasks.whenAllComplete(joinedTask, createdTask)
+            .addOnSuccessListener {
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+
+                if (!joinedTask.isSuccessful && !createdTask.isSuccessful) {
+                    onError()
+                    return@addOnSuccessListener
+                }
+
+                val docsById = linkedMapOf<String, DocumentSnapshot>()
+                if (joinedTask.isSuccessful) {
+                    (joinedTask.result as? QuerySnapshot)?.documents?.forEach { docsById[it.id] = it }
+                }
+                if (createdTask.isSuccessful) {
+                    (createdTask.result as? QuerySnapshot)?.documents?.forEach { docsById[it.id] = it }
+                }
+
+                val conflictDoc = docsById.values.firstOrNull { doc ->
+                    doc.id != excludeEventId &&
+                            EventDateUtils.hasTimeConflict(targetDateTime, doc.getString("dateTime") ?: "")
+                }
+
+                if (conflictDoc != null) {
+                    val conflictName = conflictDoc.getString("name") ?: "another event"
+                    val conflictTime = conflictDoc.getString("dateTime") ?: ""
+                    onConflict(conflictName, conflictTime)
+                } else {
+                    onNoConflict()
+                }
+            }
+            .addOnFailureListener {
+                if (isFinishing || isDestroyed) return@addOnFailureListener
+                onError()
+            }
+    }
+
     private fun publishEvent() {
         if (isSubmitting) return
 
@@ -386,56 +436,81 @@ class EventCreation : AppCompatActivity() {
                 return@checkRealInternet
             }
 
-            imageExecutor.execute {
-                val imageBase64 = if (imageUriToEncode != null) {
-                    encodeImageToBase64(imageUriToEncode)
-                } else {
-                    ""
-                }
+            checkCreatorScheduleConflict(
+                uid = currentUid,
+                targetDateTime = dateTime,
+                excludeEventId = null,
+                onConflict = { conflictName, conflictTime ->
+                    setSubmittingState(false)
+                    etDateTime.error = "Time conflicts with \"$conflictName\" ($conflictTime)"
+                    svEventCreation.post { scrollToField(etDateTime) }
+                    Toast.makeText(
+                        this,
+                        "Schedule conflict with \"$conflictName\" ($conflictTime)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                },
+                onError = {
+                    setSubmittingState(false)
+                    Toast.makeText(
+                        this,
+                        "Could not verify schedule conflicts. Please try again.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onNoConflict = {
+                    imageExecutor.execute {
+                        val imageBase64 = if (imageUriToEncode != null) {
+                            encodeImageToBase64(imageUriToEncode)
+                        } else {
+                            ""
+                        }
 
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
 
-                    if (imageBase64 == null) {
-                        setSubmittingState(false)
-                        Toast.makeText(
-                            this,
-                            "Failed to process the selected image. Please re-select or remove it.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@runOnUiThread
-                    }
-
-                    val eventData = hashMapOf(
-                        "name" to name,
-                        "category" to category,
-                        "dateTime" to dateTime,
-                        "location" to location,
-                        "description" to description,
-                        "capacity" to capacity,
-                        "joinedUsers" to listOf(currentUid),
-                        "creatorId" to currentUid,
-                        "imageName" to "",
-                        "imageBase64" to imageBase64
-                    )
-
-                    db.collection("events")
-                        .add(eventData)
-                        .addOnSuccessListener {
-                            Toast.makeText(this, "Event published!", Toast.LENGTH_SHORT).show()
-                            val intent = Intent(this, MainPage::class.java).apply {
-                                putExtra("OPEN_TAB", "CREATED")
-                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            if (imageBase64 == null) {
+                                setSubmittingState(false)
+                                Toast.makeText(
+                                    this,
+                                    "Failed to process the selected image. Please re-select or remove it.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@runOnUiThread
                             }
-                            startActivity(intent)
-                            finish()
+
+                            val eventData = hashMapOf(
+                                "name" to name,
+                                "category" to category,
+                                "dateTime" to dateTime,
+                                "location" to location,
+                                "description" to description,
+                                "capacity" to capacity,
+                                "joinedUsers" to listOf(currentUid),
+                                "creatorId" to currentUid,
+                                "imageName" to "",
+                                "imageBase64" to imageBase64
+                            )
+
+                            db.collection("events")
+                                .add(eventData)
+                                .addOnSuccessListener {
+                                    Toast.makeText(this, "Event published!", Toast.LENGTH_SHORT).show()
+                                    val intent = Intent(this, MainPage::class.java).apply {
+                                        putExtra("OPEN_TAB", "CREATED")
+                                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                    }
+                                    startActivity(intent)
+                                    finish()
+                                }
+                                .addOnFailureListener {
+                                    setSubmittingState(false)
+                                    Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
+                                }
                         }
-                        .addOnFailureListener {
-                            setSubmittingState(false)
-                            Toast.makeText(this, "Failed to publish event. Please try again.", Toast.LENGTH_SHORT).show()
-                        }
+                    }
                 }
-            }
+            )
         }
     }
 
@@ -466,76 +541,108 @@ class EventCreation : AppCompatActivity() {
                 return@checkRealInternet
             }
 
-            imageExecutor.execute {
-                val updatedImageBase64 = when {
-                    imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
-                    imageRemovedInEdit -> ""
-                    else -> existingImageBase64
-                }
-
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-
-                    if (updatedImageBase64 == null) {
-                        setSubmittingState(false)
-                        Toast.makeText(
-                            this,
-                            "Failed to process the selected image. Please re-select or remove it.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@runOnUiThread
-                    }
-
-                    val updates = mapOf(
-                        "name" to name,
-                        "category" to category,
-                        "dateTime" to dateTime,
-                        "location" to location,
-                        "description" to description,
-                        "capacity" to capacity,
-                        "imageBase64" to updatedImageBase64
-                    )
-
-                    val docRef = db.collection("events").document(id)
-                    db.runTransaction { transaction ->
-                        val snapshot = transaction.get(docRef)
-                        if (!snapshot.exists()) {
-                            throw IllegalStateException("Event no longer exists.")
-                        }
-
-                        val liveDateTime = snapshot.getString("dateTime") ?: ""
-                        if (EventDateUtils.isEventEnded(liveDateTime)) {
-                            throw IllegalStateException("This event has already ended and can no longer be modified.")
-                        }
-
-                        val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
-                            ?.filterIsInstance<String>()
-                            ?.size ?: 0
-
-                        if (capacity < liveJoinedCount) {
-                            throw CapacityTooLowException(liveJoinedCount)
-                        }
-
-                        transaction.update(docRef, updates)
-                        null
-                    }.addOnSuccessListener {
-                        Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
-                        finish()
-                    }.addOnFailureListener { e ->
-                        setSubmittingState(false)
-                        if (e is CapacityTooLowException) {
-                            existingJoinedCount = e.liveCount
-                            etCapacity.error =
-                                "Capacity cannot be less than current attendees (${e.liveCount})"
-                            etCapacity.requestFocus()
-                            svEventCreation.post { scrollToField(etCapacity) }
-                        } else {
-                            val message = e.message ?: "Failed to save changes. Please try again."
-                            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
+            val currentUid = auth.currentUser?.uid
+            if (currentUid == null) {
+                setSubmittingState(false)
+                Toast.makeText(this, "Please log in again.", Toast.LENGTH_SHORT).show()
+                return@checkRealInternet
             }
+
+            checkCreatorScheduleConflict(
+                uid = currentUid,
+                targetDateTime = dateTime,
+                excludeEventId = id,
+                onConflict = { conflictName, conflictTime ->
+                    setSubmittingState(false)
+                    etDateTime.error = "Time conflicts with \"$conflictName\" ($conflictTime)"
+                    svEventCreation.post { scrollToField(etDateTime) }
+                    Toast.makeText(
+                        this,
+                        "Schedule conflict with \"$conflictName\" ($conflictTime)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                },
+                onError = {
+                    setSubmittingState(false)
+                    Toast.makeText(
+                        this,
+                        "Could not verify schedule conflicts. Please try again.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onNoConflict = {
+                    imageExecutor.execute {
+                        val updatedImageBase64 = when {
+                            imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
+                            imageRemovedInEdit -> ""
+                            else -> existingImageBase64
+                        }
+
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+
+                            if (updatedImageBase64 == null) {
+                                setSubmittingState(false)
+                                Toast.makeText(
+                                    this,
+                                    "Failed to process the selected image. Please re-select or remove it.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@runOnUiThread
+                            }
+
+                            val updates = mapOf(
+                                "name" to name,
+                                "category" to category,
+                                "dateTime" to dateTime,
+                                "location" to location,
+                                "description" to description,
+                                "capacity" to capacity,
+                                "imageBase64" to updatedImageBase64
+                            )
+
+                            val docRef = db.collection("events").document(id)
+                            db.runTransaction { transaction ->
+                                val snapshot = transaction.get(docRef)
+                                if (!snapshot.exists()) {
+                                    throw IllegalStateException("Event no longer exists.")
+                                }
+
+                                val liveDateTime = snapshot.getString("dateTime") ?: ""
+                                if (EventDateUtils.isEventEnded(liveDateTime)) {
+                                    throw IllegalStateException("This event has already ended and can no longer be modified.")
+                                }
+
+                                val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
+                                    ?.filterIsInstance<String>()
+                                    ?.size ?: 0
+
+                                if (capacity < liveJoinedCount) {
+                                    throw CapacityTooLowException(liveJoinedCount)
+                                }
+
+                                transaction.update(docRef, updates)
+                                null
+                            }.addOnSuccessListener {
+                                Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
+                                finish()
+                            }.addOnFailureListener { e ->
+                                setSubmittingState(false)
+                                if (e is CapacityTooLowException) {
+                                    existingJoinedCount = e.liveCount
+                                    etCapacity.error =
+                                        "Capacity cannot be less than current attendees (${e.liveCount})"
+                                    etCapacity.requestFocus()
+                                    svEventCreation.post { scrollToField(etCapacity) }
+                                } else {
+                                    val message = e.message ?: "Failed to save changes. Please try again."
+                                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            )
         }
     }
 
@@ -772,8 +879,35 @@ class EventCreation : AppCompatActivity() {
                 } else {
                     val startFormatted = formatTime(startHour, startMinute)
                     val endFormatted = formatTime(endHour, endMinute)
-                    etDateTime.setText("$formattedDate | $startFormatted - $endFormatted")
+                    val selectedDateTime = "$formattedDate | $startFormatted - $endFormatted"
+                    etDateTime.setText(selectedDateTime)
                     etDateTime.error = null
+
+                    // Immediately warn the user if this time overlaps with an existing event
+                    val currentUid = auth.currentUser?.uid
+                    if (currentUid != null) {
+                        checkCreatorScheduleConflict(
+                            uid = currentUid,
+                            targetDateTime = selectedDateTime,
+                            excludeEventId = editEventId,
+                            onNoConflict = {
+                                if (etDateTime.text.toString().trim() == selectedDateTime) {
+                                    etDateTime.error = null
+                                }
+                            },
+                            onConflict = { conflictName, conflictTime ->
+                                if (etDateTime.text.toString().trim() == selectedDateTime) {
+                                    etDateTime.error = "Time conflicts with \"$conflictName\" ($conflictTime)"
+                                    Toast.makeText(
+                                        this,
+                                        "Schedule conflict with \"$conflictName\" ($conflictTime)",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            onError = { /* Final check still runs on Publish / Save */ }
+                        )
+                    }
                 }
             },
             defaultEndHour,
