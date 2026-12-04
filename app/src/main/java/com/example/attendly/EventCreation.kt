@@ -16,6 +16,8 @@ import android.text.Editable
 import android.text.InputFilter
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.annotation.SuppressLint
+import android.view.MotionEvent
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
@@ -267,6 +269,7 @@ class EventCreation : AppCompatActivity() {
         setupKeyboardInsets()
         setupAutoCapitalize()
         setupFieldBehaviors()
+        setupDescriptionInnerScroll()
     }
 
     override fun onResume() {
@@ -724,6 +727,22 @@ class EventCreation : AppCompatActivity() {
         bindFocusAndTypingScroll(etLocation) { validateLocation() }
         bindFocusAndTypingScroll(etCapacity) { validateCapacity() }
         bindFocusAndTypingScroll(etDescription) { validateDescription() }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupDescriptionInnerScroll() {
+        etDescription.setOnTouchListener { view, event ->
+            val canScroll = view.canScrollVertically(-1) || view.canScrollVertically(1)
+            if (canScroll) {
+                view.parent.requestDisallowInterceptTouchEvent(true)
+            }
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                view.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
     }
 
     private fun bindFocusAndTypingScroll(editText: EditText, onFocusLostValidate: () -> Unit) {
