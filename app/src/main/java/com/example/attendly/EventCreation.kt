@@ -330,7 +330,8 @@ class EventCreation : AppCompatActivity() {
                     ?.filterIsInstance<String>()
                     ?: emptyList()
                 existingJoinedCount = joinedUsers.size
-
+                existingCreatorId = doc.getString("creatorId") ?: ""
+                existingImageName = doc.getString("imageName") ?: ""
                 existingImageBase64 = doc.getString("imageBase64") ?: ""
                 if (existingImageBase64.isNotEmpty()) {
                     imageExecutor.execute {
@@ -558,31 +559,30 @@ class EventCreation : AppCompatActivity() {
                 return@checkRealInternet
             }
 
-            checkCreatorScheduleConflict(
-                uid = currentUid,
-                targetDateTime = dateTime,
-                excludeEventId = id,
-                onConflict = { conflictName, conflictTime ->
-                    setSubmittingState(false)
-                    etDateTime.error = "Time conflicts with \"$conflictName\" ($conflictTime)"
-                    svEventCreation.post { scrollToField(etDateTime) }
-                    Toast.makeText(
-                        this,
-                        "Schedule conflict with \"$conflictName\" ($conflictTime)",
-                        Toast.LENGTH_LONG
-                    ).show()
-                },
-                onError = {
-                    setSubmittingState(false)
-                    Toast.makeText(
-                        this,
-                        "Could not verify schedule conflicts. Please try again.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
-                onNoConflict = {
-                    imageExecutor.execute {
-                        val updatedImageName = if (imageUriToEncode != null || imageRemovedInEdit) "" else existingImageName
+            val performSave = {
+                imageExecutor.execute {
+                    val updatedImageBase64 = when {
+                        imageUriToEncode != null -> encodeImageToBase64(imageUriToEncode)
+                        imageRemovedInEdit -> ""
+                        else -> existingImageBase64
+                    }
+
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+
+                        if (updatedImageBase64 == null) {
+                            setSubmittingState(false)
+                            Toast.makeText(
+                                this,
+                                "Failed to process the selected image. Please re-select or remove it.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@runOnUiThread
+                        }
+
+                        val updatedImageName =
+                            if (imageUriToEncode != null || imageRemovedInEdit) "" else existingImageName
+
                         val updates = mapOf(
                             "name" to name,
                             "category" to category,
@@ -594,71 +594,77 @@ class EventCreation : AppCompatActivity() {
                             "imageBase64" to updatedImageBase64
                         )
 
-                        runOnUiThread {
-                            if (isFinishing || isDestroyed) return@runOnUiThread
-
-                            if (updatedImageBase64 == null) {
-                                setSubmittingState(false)
-                                Toast.makeText(
-                                    this,
-                                    "Failed to process the selected image. Please re-select or remove it.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                return@runOnUiThread
+                        val docRef = db.collection("events").document(id)
+                        db.runTransaction { transaction ->
+                            val snapshot = transaction.get(docRef)
+                            if (!snapshot.exists()) {
+                                throw IllegalStateException("Event no longer exists.")
                             }
 
-                            val updates = mapOf(
-                                "name" to name,
-                                "category" to category,
-                                "dateTime" to dateTime,
-                                "location" to location,
-                                "description" to description,
-                                "capacity" to capacity,
-                                "imageBase64" to updatedImageBase64
-                            )
+                            val liveDateTime = snapshot.getString("dateTime") ?: ""
+                            if (EventDateUtils.isEventEnded(liveDateTime) && !UserSession.isAdmin) {
+                                throw IllegalStateException("This event has already ended and can no longer be modified.")
+                            }
 
-                            val docRef = db.collection("events").document(id)
-                            db.runTransaction { transaction ->
-                                val snapshot = transaction.get(docRef)
-                                if (!snapshot.exists()) {
-                                    throw IllegalStateException("Event no longer exists.")
-                                }
+                            val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
+                                ?.filterIsInstance<String>()
+                                ?.size ?: 0
 
-                                val liveDateTime = snapshot.getString("dateTime") ?: ""
-                                if (EventDateUtils.isEventEnded(liveDateTime) && !UserSession.isAdmin) {
-                                    throw IllegalStateException("This event has already ended and can no longer be modified.")
-                                }
+                            if (capacity < liveJoinedCount) {
+                                throw CapacityTooLowException(liveJoinedCount)
+                            }
 
-                                val liveJoinedCount = (snapshot.get("joinedUsers") as? List<*>)
-                                    ?.filterIsInstance<String>()
-                                    ?.size ?: 0
-
-                                if (capacity < liveJoinedCount) {
-                                    throw CapacityTooLowException(liveJoinedCount)
-                                }
-
-                                transaction.update(docRef, updates)
-                                null
-                            }.addOnSuccessListener {
-                                Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
-                                finish()
-                            }.addOnFailureListener { e ->
-                                setSubmittingState(false)
-                                if (e is CapacityTooLowException) {
-                                    existingJoinedCount = e.liveCount
-                                    etCapacity.error =
-                                        "Capacity cannot be less than current attendees (${e.liveCount})"
-                                    etCapacity.requestFocus()
-                                    svEventCreation.post { scrollToField(etCapacity) }
-                                } else {
-                                    val message = e.message ?: "Failed to save changes. Please try again."
-                                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-                                }
+                            transaction.update(docRef, updates)
+                            null
+                        }.addOnSuccessListener {
+                            Toast.makeText(this, "Event updated!", Toast.LENGTH_SHORT).show()
+                            finish()
+                        }.addOnFailureListener { e ->
+                            setSubmittingState(false)
+                            if (e is CapacityTooLowException) {
+                                existingJoinedCount = e.liveCount
+                                etCapacity.error =
+                                    "Capacity cannot be less than current attendees (${e.liveCount})"
+                                etCapacity.requestFocus()
+                                svEventCreation.post { scrollToField(etCapacity) }
+                            } else {
+                                val message = e.message ?: "Failed to save changes. Please try again."
+                                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
                 }
-            )
+            }
+
+            // Skip personal schedule conflict check when an Admin edits someone else's or a premade event
+            if (UserSession.isAdmin && existingCreatorId != currentUid) {
+                performSave()
+            } else {
+                checkCreatorScheduleConflict(
+                    uid = currentUid,
+                    targetDateTime = dateTime,
+                    excludeEventId = id,
+                    onConflict = { conflictName, conflictTime ->
+                        setSubmittingState(false)
+                        etDateTime.error = "Time conflicts with \"$conflictName\" ($conflictTime)"
+                        svEventCreation.post { scrollToField(etDateTime) }
+                        Toast.makeText(
+                            this,
+                            "Schedule conflict with \"$conflictName\" ($conflictTime)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onError = {
+                        setSubmittingState(false)
+                        Toast.makeText(
+                            this,
+                            "Could not verify schedule conflicts. Please try again.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onNoConflict = performSave
+                )
+            }
         }
     }
 

@@ -167,7 +167,6 @@ class EventsPage : AppCompatActivity() {
 
     private fun loadUsername() {
         val cached = UserSession.username
-        UserSession.role = document.getString("role") ?: "user"
         if (!cached.isNullOrEmpty()) {
             tvGreetings.text = "Hi, $cached!"
             return
@@ -177,6 +176,7 @@ class EventsPage : AppCompatActivity() {
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
                 if (document != null && document.exists()) {
+                    UserSession.role = document.getString("role") ?: "user"
                     val username = document.getString("username")
                     if (!username.isNullOrEmpty()) {
                         UserSession.username = username
@@ -554,108 +554,7 @@ class EventsPage : AppCompatActivity() {
                     }
                 }
             }
-            .show()
-    }
-
-        val tvSubtitle = dialog.findViewById<TextView>(R.id.tvAttendeesSubtitle)
-        val pbLoading = dialog.findViewById<ProgressBar>(R.id.pbAttendeesLoading)
-        val tvEmpty = dialog.findViewById<TextView>(R.id.tvNoAttendees)
-        val svList = dialog.findViewById<ScrollView>(R.id.svAttendeesList)
-        val llList = dialog.findViewById<LinearLayout>(R.id.llAttendeesList)
-        val btnClose = dialog.findViewById<AppCompatButton>(R.id.btnCloseAttendees)
-
-        tvSubtitle.text = "$currentCount / $maxCapacity joined"
-        btnClose.setOnClickListener { dialog.dismiss() }
-        dialog.show()
-
-        val uids = currentJoinedUserIds
-        if (uids.isEmpty()) {
-            pbLoading.visibility = View.GONE
-            tvEmpty.visibility = View.VISIBLE
-            return
-        }
-
-        NetworkManager.checkRealInternet { isOnline ->
-            if (isFinishing || isDestroyed || !dialog.isShowing) return@checkRealInternet
-            if (!isOnline) {
-                dialog.dismiss()
-                NetworkManager.showOfflineDialogForActivity(this)
-                return@checkRealInternet
-            }
-
-            val fetchTasks = uids.map { uid ->
-                db.collection("users").document(uid).get()
-            }
-
-            Tasks.whenAllComplete(fetchTasks)
-                .addOnSuccessListener { completedTasks ->
-                    if (isFinishing || isDestroyed || !dialog.isShowing) return@addOnSuccessListener
-
-                    val hostEntries = mutableListOf<String>()
-                    val attendeeEntries = mutableListOf<String>()
-
-                    completedTasks.forEachIndexed { index, task ->
-                        val uid = uids[index]
-                        val doc = if (task.isSuccessful) task.result as? DocumentSnapshot else null
-                        val username = doc?.getString("username")
-                            ?.takeUnless { it.isBlank() }
-                            ?: "Unknown User"
-
-                        if (uid == currentCreatorId) {
-                            hostEntries.add("$username (Host)")
-                        } else {
-                            attendeeEntries.add(username)
-                        }
-                    }
-
-                    val orderedNames = hostEntries + attendeeEntries.sortedBy { it.lowercase() }
-                    pbLoading.visibility = View.GONE
-
-                    if (orderedNames.isEmpty()) {
-                        tvEmpty.visibility = View.VISIBLE
-                        return@addOnSuccessListener
-                    }
-
-                    val jerseyFont = ResourcesCompat.getFont(this, R.font.jersey10)
-                    val density = resources.displayMetrics.density
-                    val padH = (12 * density).toInt()
-                    val padV = (8 * density).toInt()
-                    val marginBottom = (8 * density).toInt()
-
-                    llList.removeAllViews()
-                    orderedNames.forEachIndexed { idx, displayName ->
-                        val row = TextView(this).apply {
-                            text = "${idx + 1}.  $displayName"
-                            typeface = jerseyFont
-                            textSize = 22f
-                            setTextColor(
-                                if (displayName.endsWith("(Host)")) {
-                                    Color.parseColor("#C7C589")
-                                } else {
-                                    Color.WHITE
-                                }
-                            )
-                            setBackgroundResource(R.drawable.edittext_box)
-                            setPadding(padH, padV, padH, padV)
-                            layoutParams = LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.MATCH_PARENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                bottomMargin = marginBottom
-                            }
-                        }
-                        llList.addView(row)
-                    }
-
-                    svList.visibility = View.VISIBLE
-                }
-                .addOnFailureListener {
-                    if (isFinishing || isDestroyed || !dialog.isShowing) return@addOnFailureListener
-                    pbLoading.visibility = View.GONE
-                    tvEmpty.text = "Failed to load attendees."
-                    tvEmpty.visibility = View.VISIBLE
-                }
-        }
+                .show()
     }
 
     private fun showDeleteConfirmationDialog() {

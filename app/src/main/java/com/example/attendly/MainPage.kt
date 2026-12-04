@@ -276,8 +276,8 @@ class MainPage : AppCompatActivity() {
         val uid = auth.currentUser?.uid ?: return
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
-                UserSession.role = document.getString("role") ?: "user"
                 if (document != null && document.exists()) {
+                    UserSession.role = document.getString("role") ?: "user"
                     val username = document.getString("username")
                     if (!username.isNullOrEmpty()) {
                         UserSession.username = username
