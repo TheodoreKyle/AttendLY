@@ -4,36 +4,46 @@ import android.app.DatePickerDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.util.Patterns
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import android.text.method.HideReturnsTransformationMethod
-import android.text.method.PasswordTransformationMethod
-import android.widget.ImageButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Calendar
+import kotlin.math.abs
 
 class RegisterAccount : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
+    private lateinit var svRegisterAccount: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.register_account)
 
         auth = FirebaseAuth.getInstance()
         db = FirebaseFirestore.getInstance()
 
+        svRegisterAccount = findViewById(R.id.svRegisterAccount)
         val etFullName = findViewById<EditText>(R.id.etFullName)
         val etUsername = findViewById<EditText>(R.id.etUsername)
         val etDob = findViewById<EditText>(R.id.etDob)
@@ -47,6 +57,10 @@ class RegisterAccount : AppCompatActivity() {
 
         setupPasswordToggle(etPassword, btnTogglePassword)
         setupPasswordToggle(etConfirmPassword, btnToggleConfirmPassword)
+        setupKeyboardInsets()
+        listOf(etFullName, etUsername, etEmail, etPassword, etConfirmPassword).forEach {
+            bindFocusAndTypingScroll(it)
+        }
 
         val btnCreate = findViewById<Button>(R.id.createAccount)
         val btnLogin = findViewById<TextView>(R.id.btnLogin)
@@ -230,6 +244,86 @@ class RegisterAccount : AppCompatActivity() {
                     }
             }
         }
+    }
+
+    private fun setupKeyboardInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(svRegisterAccount) { view, insets ->
+            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val navInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val bottomPadding = if (imeInsets.bottom > 0) {
+                imeInsets.bottom + dpToPx(32)
+            } else {
+                navInsets.bottom
+            }
+
+            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bottomPadding)
+
+            if (imeInsets.bottom > 0) {
+                view.post {
+                    val focused = currentFocus
+                    if (focused is EditText) {
+                        scrollToField(focused)
+                    }
+                }
+            }
+            insets
+        }
+    }
+
+    private fun bindFocusAndTypingScroll(editText: EditText) {
+        editText.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                svRegisterAccount.post { scrollToField(editText) }
+            }
+        }
+
+        editText.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (editText.hasFocus()) {
+                    svRegisterAccount.post { scrollToField(editText, onlyIfNeeded = true) }
+                }
+            }
+        })
+    }
+
+    private fun scrollToField(editText: EditText, onlyIfNeeded: Boolean = false) {
+        val contentChild = svRegisterAccount.getChildAt(0) ?: return
+        val visibleHeight =
+            svRegisterAccount.height - svRegisterAccount.paddingTop - svRegisterAccount.paddingBottom
+        if (visibleHeight <= 0) return
+
+        val scrollViewLoc = IntArray(2)
+        val fieldLoc = IntArray(2)
+        svRegisterAccount.getLocationInWindow(scrollViewLoc)
+        editText.getLocationInWindow(fieldLoc)
+
+        val currentFieldTop = fieldLoc[1] - scrollViewLoc[1]
+        val fieldTopInContent = currentFieldTop + svRegisterAccount.scrollY
+
+        var desiredTopOffset = maxOf((visibleHeight * 0.25f).toInt(), dpToPx(84))
+        val bottomMargin = dpToPx(16)
+        if (desiredTopOffset + editText.height + bottomMargin > visibleHeight) {
+            desiredTopOffset =
+                (visibleHeight - editText.height - bottomMargin).coerceAtLeast(dpToPx(42))
+        }
+
+        val maxScrollY = (contentChild.height - visibleHeight).coerceAtLeast(0)
+        val targetScrollY = (fieldTopInContent - desiredTopOffset).coerceIn(0, maxScrollY)
+
+        if (onlyIfNeeded) {
+            val isBlockedByKeyboard = currentFieldTop + editText.height + bottomMargin > visibleHeight
+            val isTooHigh = currentFieldTop < dpToPx(48)
+            val isFarFromTarget = abs(svRegisterAccount.scrollY - targetScrollY) > dpToPx(24)
+            if (!isBlockedByKeyboard && !isTooHigh && !isFarFromTarget) return
+        }
+
+        svRegisterAccount.smoothScrollTo(0, targetScrollY)
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
     }
 
     private fun showDobPicker(etDob: EditText, tvAge: TextView) {
