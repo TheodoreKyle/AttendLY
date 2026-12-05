@@ -210,7 +210,7 @@
                         android:layout_margin="8dp"
                         android:fontFamily="@font/jersey10"
                         android:gravity="center"
-                        android:text="Haven't Created \nany Events yet?"
+                        android:text="Haven't created \nany Events yet?"
                         android:textColor="#6B94A6"
                         android:textSize="28sp"
                         android:visibility="gone" />
@@ -257,7 +257,7 @@
                         android:layout_margin="8dp"
                         android:fontFamily="@font/jersey10"
                         android:gravity="center"
-                        android:text="Haven't Joined \nany Events yet?"
+                        android:text="Haven't joined \nany Events yet?"
                         android:textColor="#6B94A6"
                         android:textSize="28sp"
                         android:visibility="gone" />
