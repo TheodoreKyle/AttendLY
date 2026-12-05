@@ -927,7 +927,9 @@ class EventCreation : AppCompatActivity() {
 
                     // Immediately warn the user if this time overlaps with an existing event
                     val currentUid = auth.currentUser?.uid
-                    if (currentUid != null) {
+                    val isAdminEditingOthersEvent =
+                        UserSession.isAdmin && !editEventId.isNullOrEmpty() && existingCreatorId != currentUid
+                    if (currentUid != null && !isAdminEditingOthersEvent) {
                         checkCreatorScheduleConflict(
                             uid = currentUid,
                             targetDateTime = selectedDateTime,
@@ -1044,7 +1046,6 @@ class EventCreation : AppCompatActivity() {
     private fun validateAllFields(): Boolean {
         val validName = validateEventName()
         val validCategory = validateCategory()
-        val isAdminEditing = UserSession.isAdmin && !editEventId.isNullOrEmpty()
         val dateTimeText = etDateTime.text.toString().trim()
         val validDateTime = when {
             dateTimeText.isEmpty() -> {
