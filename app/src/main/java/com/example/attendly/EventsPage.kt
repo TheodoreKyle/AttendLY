@@ -411,6 +411,7 @@ class EventsPage : AppCompatActivity() {
                         val padV = (8 * density).toInt()
                         val marginBottom = (8 * density).toInt()
                         val isAdmin = UserSession.isAdmin
+                        val currentUid = auth.currentUser?.uid
 
                         orderedAttendees.forEachIndexed { idx, item ->
                             val rowLayout = LinearLayout(this).apply {
@@ -442,7 +443,13 @@ class EventsPage : AppCompatActivity() {
                             }
                             rowLayout.addView(tvName)
 
-                            if (isAdmin) {
+                            val canRemove = when {
+                                isAdmin -> !(item.isHost && item.uid == currentUid)
+                                isCreator -> item.uid != currentUid && !item.isHost
+                                else -> false
+                            }
+
+                            if (canRemove) {
                                 val btnRemove = TextView(this).apply {
                                     text = "Remove"
                                     typeface = jerseyFont
@@ -492,6 +499,13 @@ class EventsPage : AppCompatActivity() {
         onRemoved: () -> Unit
     ) {
         val id = eventId ?: return
+        val currentUid = auth.currentUser?.uid ?: return
+        val isAdmin = UserSession.isAdmin
+
+        // Hosts cannot remove themselves; only Admins can remove another user who is the Host
+        if (item.uid == currentUid && item.isHost) return
+        if (!isAdmin && (!isCreator || item.uid == currentUid || item.isHost)) return
+
         val message = if (item.isHost) {
             "Remove ${item.username} (Host) from this event? This will also remove their creator ownership of this event."
         } else {
@@ -522,6 +536,14 @@ class EventsPage : AppCompatActivity() {
                             throw IllegalStateException("Event no longer exists.")
                         }
 
+                        val liveCreatorId = snapshot.getString("creatorId") ?: ""
+                        if (!isAdmin && liveCreatorId != currentUid) {
+                            throw IllegalStateException("You do not have permission to remove attendees.")
+                        }
+                        if (item.uid == liveCreatorId && (!isAdmin || item.uid == currentUid)) {
+                            throw IllegalStateException("You cannot remove yourself from your own event.")
+                        }
+
                         val joinedUsers = (snapshot.get("joinedUsers") as? List<*>)
                             ?.filterIsInstance<String>()
                             ?.toMutableList()
@@ -530,7 +552,7 @@ class EventsPage : AppCompatActivity() {
                         joinedUsers.remove(item.uid)
 
                         val updates = mutableMapOf<String, Any>("joinedUsers" to joinedUsers)
-                        if (snapshot.getString("creatorId") == item.uid) {
+                        if (liveCreatorId == item.uid) {
                             updates["creatorId"] = ""
                         }
 
@@ -554,7 +576,7 @@ class EventsPage : AppCompatActivity() {
                     }
                 }
             }
-                .show()
+            .show()
     }
 
     private fun showDeleteConfirmationDialog() {
